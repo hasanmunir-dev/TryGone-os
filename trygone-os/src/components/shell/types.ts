@@ -1,0 +1,15 @@
+/** Serializable data passed from the server shell to client shell components. */
+export type ShellOrg = {
+  id: string;
+  name: string;
+  slug: string;
+  roleKeys: string[];
+  permissions: string[];
+  isOwner: boolean;
+};
+
+export type ShellUser = {
+  id: string;
+  name: string | null;
+  email: string;
+};

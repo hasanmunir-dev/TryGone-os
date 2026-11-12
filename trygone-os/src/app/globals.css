@@ -1,0 +1,266 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+
+  --color-forest: var(--tg-forest);
+  --color-forest-deep: var(--tg-forest-deep);
+  --color-sage: var(--tg-sage);
+  --color-sage-soft: var(--tg-sage-soft);
+  --color-ivory: var(--tg-ivory);
+  --color-paper: var(--tg-paper);
+  --color-clay: var(--tg-clay);
+  --color-clay-ink: var(--tg-clay-ink);
+  --color-clay-soft: var(--tg-clay-soft);
+  --color-ink: var(--tg-ink);
+  --color-line: var(--tg-line);
+  --color-line-strong: var(--tg-line-strong);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-dm-serif), ui-serif, Georgia, serif;
+  --font-heading: var(--font-dm-serif), ui-serif, Georgia, serif;
+  --font-hand: var(--font-caveat), "Bradley Hand", cursive;
+
+  --text-display: clamp(2.75rem, 7.2vw, 6.25rem);
+  --text-display--line-height: 0.98;
+  --text-display--letter-spacing: -0.02em;
+  --text-headline: clamp(2.125rem, 4.6vw, 4rem);
+  --text-headline--line-height: 1.04;
+  --text-headline--letter-spacing: -0.015em;
+  --text-title: clamp(1.5rem, 2.4vw, 2.125rem);
+  --text-title--line-height: 1.15;
+  --text-lede: clamp(1.125rem, 1.6vw, 1.3125rem);
+  --text-lede--line-height: 1.6;
+}
+
+:root {
+  --tg-forest: #315b45;
+  --tg-forest-deep: #22412f;
+  --tg-sage: #9bae91;
+  --tg-sage-soft: #e3e9dc;
+  --tg-ivory: #f7f5ef;
+  --tg-paper: #fffefa;
+  --tg-clay: #c47759;
+  --tg-clay-ink: #9e5539; /* clay darkened for text — 5:1 on ivory */
+  --tg-clay-soft: #f1e2d8;
+  --tg-ink: #252923;
+  --tg-muted: #74796f; /* decorative / large text only */
+  --tg-muted-ink: #5f645a; /* accessible body-size muted text */
+  --tg-line: color-mix(in oklab, var(--tg-ink) 14%, transparent);
+  --tg-line-strong: color-mix(in oklab, var(--tg-ink) 28%, transparent);
+
+  --background: var(--tg-ivory);
+  --foreground: var(--tg-ink);
+  --card: var(--tg-paper);
+  --card-foreground: var(--tg-ink);
+  --popover: var(--tg-paper);
+  --popover-foreground: var(--tg-ink);
+  --primary: var(--tg-forest);
+  --primary-foreground: var(--tg-paper);
+  --secondary: var(--tg-sage-soft);
+  --secondary-foreground: var(--tg-forest-deep);
+  --muted: color-mix(in oklab, var(--tg-ink) 5%, var(--tg-ivory));
+  --muted-foreground: var(--tg-muted-ink);
+  --accent: var(--tg-clay-soft);
+  --accent-foreground: var(--tg-clay-ink);
+  --destructive: #b0412e;
+  --border: var(--tg-line);
+  --input: var(--tg-line-strong);
+  --ring: var(--tg-forest);
+  --chart-1: var(--tg-forest);
+  --chart-2: var(--tg-clay);
+  --chart-3: var(--tg-sage);
+  --chart-4: #8a6d3b;
+  --chart-5: #5b7a8c;
+  --radius: 0.375rem;
+
+  --container-max: 84rem;
+  --gutter: clamp(1.25rem, 4vw, 3rem);
+  --section-y: clamp(5rem, 11vw, 9.5rem);
+
+  --sidebar: color-mix(in oklab, var(--tg-sage-soft) 40%, var(--tg-ivory));
+  --sidebar-foreground: var(--tg-ink);
+  --sidebar-primary: var(--tg-forest);
+  --sidebar-primary-foreground: var(--tg-paper);
+  --sidebar-accent: var(--tg-sage-soft);
+  --sidebar-accent-foreground: var(--tg-forest-deep);
+  --sidebar-border: var(--tg-line);
+  --sidebar-ring: var(--tg-forest);
+}
+
+/* Dark mode: the same palette at night — deep forest-ink surfaces, sage as
+   the primary (forest is too dark to read on dark), clay for accents. */
+.dark {
+  --tg-line: color-mix(in oklab, #ece9e1 13%, transparent);
+  --tg-line-strong: color-mix(in oklab, #ece9e1 24%, transparent);
+
+  --background: #151916;
+  --foreground: #ece9e1;
+  --card: #1c211d;
+  --card-foreground: #ece9e1;
+  --popover: #1f2520;
+  --popover-foreground: #ece9e1;
+  --primary: var(--tg-sage);
+  --primary-foreground: #14211a;
+  --secondary: #25302a;
+  --secondary-foreground: #dfe6d8;
+  --muted: #222823;
+  --muted-foreground: #a6ab9f;
+  --accent: #3b2b23;
+  --accent-foreground: #ecb9a2;
+  --destructive: #e0715c;
+  --border: var(--tg-line);
+  --input: var(--tg-line-strong);
+  --ring: var(--tg-sage);
+  --chart-1: var(--tg-sage);
+  --chart-2: #dd9576;
+  --chart-3: #6f9a80;
+  --chart-4: #c9a86a;
+  --chart-5: #86a9bd;
+  --sidebar: #111512;
+  --sidebar-foreground: #ece9e1;
+  --sidebar-primary: var(--tg-sage);
+  --sidebar-primary-foreground: #14211a;
+  --sidebar-accent: #222b25;
+  --sidebar-accent-foreground: #ece9e1;
+  --sidebar-border: var(--tg-line);
+  --sidebar-ring: var(--tg-sage);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-background text-foreground;
+    /* faint paper grain */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.15 0 0 0 0 0.16 0 0 0 0 0.14 0 0 0 .045 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-serif font-normal text-balance;
+  }
+  p {
+    @apply text-pretty;
+  }
+  ::selection {
+    background: var(--tg-sage-soft);
+    color: var(--tg-forest-deep);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+}
+
+@utility container-page {
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+@utility section-y {
+  padding-block: var(--section-y);
+}
+
+/* Scroll-driven entrance animations (progressive enhancement). */
+@keyframes tg-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes tg-reveal-image {
+  from {
+    opacity: 0.35;
+    transform: scale(1.06);
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal {
+      animation: tg-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+    .reveal-image {
+      animation: tg-reveal-image linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 45%;
+    }
+  }
+}
+
+/* Animated underline used by navigation and inline links. */
+@utility link-underline {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 0% 1px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  transition: background-size 280ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  &:hover,
+  &:focus-visible,
+  &[aria-current="page"] {
+    background-size: 100% 1px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Confirm your email</title>
+  </head>
+  <body style="margin:0;padding:32px 0;background:#f7f5ef;font-family:'DM Sans',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+    <span style="display:none;max-height:0;overflow:hidden;opacity:0">Confirm your email to finish creating your account.</span>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:0 16px">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+        <tr><td style="padding:0 0 20px;font-family:'DM Serif Display',Georgia,'Times New Roman',serif;font-size:24px;color:#315b45">TryGone</td></tr>
+        <tr><td style="background:#fffefa;border:1px solid #dedcd4;border-radius:8px;padding:32px 32px 28px">
+            <h1 style="margin:0 0 16px;font-family:'DM Serif Display',Georgia,'Times New Roman',serif;font-weight:400;font-size:26px;line-height:32px;color:#252923">Confirm your email</h1>
+<p style="margin:0 0 16px;font-size:15px;line-height:24px;color:#252923">Welcome to TryGone OS. Confirm this address to finish creating your account.</p>
+
+            <table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 20px"><tr><td style="border-radius:6px;background:#315b45">
+              <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/onboarding" style="display:inline-block;padding:12px 20px;font-size:15px;font-weight:600;color:#fffefa;text-decoration:none;border-radius:6px">Confirm email</a>
+            </td></tr></table>
+<p style="margin:0 0 16px;font-size:15px;line-height:24px;color:#5f645a">If the button doesn't work, paste this link into your browser:<br><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/onboarding" style="color:#9e5539;word-break:break-all">{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/onboarding</a></p>
+        </td></tr>
+        <tr><td style="padding:20px 4px 0;font-size:12px;line-height:18px;color:#5f645a">
+          You received this because of activity on your TryGone OS account. If it wasn't you, you can ignore this email.<br>TryGone · TryGone OS
+        </td></tr>
+      </table>
+    </td></tr></table>
+  </body>
+</html>
