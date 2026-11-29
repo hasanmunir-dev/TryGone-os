@@ -3,6 +3,7 @@ export type ShellOrg = {
   id: string;
   name: string;
   slug: string;
+  logoPath: string | null;
   roleKeys: string[];
   permissions: string[];
   isOwner: boolean;

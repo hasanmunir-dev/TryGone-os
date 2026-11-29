@@ -28,6 +28,7 @@ Run on the **staging** project first, then production. Paste each file into Supa
 | 20 | `20261129000500_hardening.sql` | only super admins create organizations, internal comments, team chat, leave limits, error log |
 | 21 | `20261129000600_client_view_requests.sql` | clients view and comment only, access requests, one organization per person |
 | 22 | `20261129000700_conversation_creator.sql` | whoever creates a channel or group owns it |
+| 23 | `20261129000800_one_org_progress_logos.sql` | one organization per account, live progress for clients, organization logos |
 
 After applying, `node scripts/check-schema.mjs` compares the live database with these files (read-only).
 

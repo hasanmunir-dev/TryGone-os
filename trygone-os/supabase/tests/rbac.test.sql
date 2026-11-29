@@ -170,13 +170,9 @@ set local role authenticated;
 select create_organization('Other', 'other-org');
 reset role;
 select set_config('request.jwt.claims', '', true);
-insert into organization_memberships (organization_id, user_id)
-  select id, '00000000-0000-0000-0000-00000000000a' from organizations where slug = 'other-org';
-insert into membership_roles (membership_id, role_id, organization_id)
-  select m.id, ro.id, m.organization_id from organization_memberships m
-    join roles ro on ro.organization_id = m.organization_id and ro.key = 'owner'
-    join organizations o on o.id = m.organization_id and o.slug = 'other-org'
-   where m.user_id = '00000000-0000-0000-0000-00000000000a';
+-- Rights in both organizations come from being a super admin: nobody can be a
+-- member of two.
+insert into platform_admins (user_id) values ('00000000-0000-0000-0000-00000000000a');
 select t_as('00000000-0000-0000-0000-00000000000a');
 set local role authenticated;
 update roles set organization_id = (select id from organizations where slug = 'other-org') where key = 'employee'

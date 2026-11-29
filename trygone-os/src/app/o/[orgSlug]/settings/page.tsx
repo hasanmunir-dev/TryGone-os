@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { getOrganizationProfile } from "@/lib/data/organization";
 import { can } from "@/lib/permissions/keys";
 import { OrganizationProfileForm } from "@/features/organizations/components/organization-profile-form";
+import { LogoUploader } from "@/features/organizations/components/logo-uploader";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -26,6 +27,21 @@ async function Settings({ params }: { params: PageProps<"/o/[orgSlug]/settings">
 
   return (
     <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="font-serif text-2xl font-normal">Logo</CardTitle>
+          <CardDescription>Shown in the sidebar to everyone in the organization.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <LogoUploader
+            organizationId={org.id}
+            orgSlug={org.slug}
+            name={row.name}
+            logoPath={org.logoPath}
+            canEdit={can(org, "org.manage")}
+          />
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader>
           <CardTitle className="font-serif text-2xl font-normal">Profile</CardTitle>

@@ -16,7 +16,7 @@ First super admin: sign the person up in Supabase Auth, then `node scripts/grant
 ## How access works
 
 - **Super admin** (TryGone): every organization, plus `/admin`. Only super admins create organizations.
-- **Companies** ask for access on the public site (`/request-access`). A super admin approves in `/admin/requests`; the requester is invited as Owner. One organization per person.
+- **Companies** ask for access on the public site (`/request-access`). A super admin approves in `/admin/requests`; the requester is invited as Owner. An account belongs to one organization at most.
 - **Everyone else** joins by invitation. There is no public sign-up.
 - **Clients** view and comment on their projects. They never see who is working on a task, staff names, internal notes or the team chat.
 

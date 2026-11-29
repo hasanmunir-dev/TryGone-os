@@ -37,6 +37,7 @@ async function OrganizationShell({ params, children }: { params: Promise<{ orgSl
     id: o.id,
     name: o.name,
     slug: o.slug,
+    logoPath: o.logoPath,
     roleKeys: o.roleKeys,
     permissions: o.permissions,
     isOwner: o.isOwner,

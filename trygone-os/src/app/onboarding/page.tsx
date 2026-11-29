@@ -54,8 +54,10 @@ async function Onboarding() {
         </p>
         <h1 className="font-serif text-3xl">Create an organization</h1>
         <p className="text-sm text-muted-foreground">
-          An organization is your team&apos;s workspace: members, roles, projects and programs live inside it. You&apos;ll
-          be its owner.
+          An organization is your team&apos;s workspace: members, roles, projects and programs live inside it.{" "}
+          {orgs.length
+            ? `You already belong to ${orgs[0].name}, so you won't join this one: you'll open it as super admin.`
+            : "You'll be its owner."}
         </p>
       </div>
       <CreateOrganizationForm askName={!user.fullName} appHost={appHost} />

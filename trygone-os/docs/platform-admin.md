@@ -75,4 +75,4 @@ The public form stores a row in `access_requests` and notifies every super admin
 - **Approve** creates the organization without making you a member, and invites the requester as Owner (link valid 14 days; it is also shown to you to copy).
 - **Decline** records an optional note. No email is sent.
 
-A person who already owns an organization, or had a request approved for one that still exists, can't be approved again. Super admins are exempt and may create any number of organizations.
+A person who already owns an organization, or had a request approved for one that still exists, can't be approved again. An account is part of one organization at most, super admins included: they may create any number of organizations, but join only their first, and open the others through platform access. An invitation to a second organization is refused when accepted, and an archived organization can't be restored while its members belong elsewhere.
