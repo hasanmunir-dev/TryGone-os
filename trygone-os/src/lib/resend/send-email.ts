@@ -26,8 +26,8 @@ export type SendEmailResult =
 
 /**
  * The single way the app sends email: validate → preferences/suppression →
- * render (HTML + text) → Resend → email_logs. Never throws for provider
- * errors; returns a result the caller can act on.
+ * render (HTML + text, or a template hosted in Resend) → Resend → email_logs.
+ * Never throws for provider errors; returns a result the caller can act on.
  */
 export async function sendEmail<K extends EmailTemplateKey>(
   key: K,
@@ -59,9 +59,15 @@ export async function sendEmail<K extends EmailTemplateKey>(
 
   const from = template.from === "finance" ? serverEnv.emailFromFinance : serverEnv.emailFromNotifications;
   const subject = template.subject(vars);
-  const element = template.component(vars);
-  const html = await render(element);
-  const text = template.text?.(vars) ?? toPlainText(html);
+  const hosted = template.hosted;
+  const hostedId = hosted?.id();
+  let body: { template: { id: string; variables: Record<string, string> } } | { html: string; text: string };
+  if (hosted && hostedId) {
+    body = { template: { id: hostedId, variables: hosted.variables(vars) } };
+  } else {
+    const html = await render(template.component(vars));
+    body = { html, text: template.text?.(vars) ?? toPlainText(html) };
+  }
   const replyTo = template.replyTo?.(vars) ?? serverEnv.emailReplyTo;
 
   const baseLog = {
@@ -81,8 +87,7 @@ export async function sendEmail<K extends EmailTemplateKey>(
         from,
         to: [toEmail],
         subject,
-        html,
-        text,
+        ...body,
         replyTo,
         tags: [
           { name: "template", value: key },

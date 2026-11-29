@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { Dropdown } from "@/components/forms/dropdown";
+import { useOptimisticAction } from "@/hooks/use-optimistic-action";
 import { addOrganizationMember, renameOrganization, setMemberRole, type ActionResult } from "../actions";
 
 type Role = { key: string; name: string };
@@ -24,8 +26,6 @@ function useAction() {
     });
   return { pending, exec };
 }
-
-const selectClass = "h-8 rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50";
 
 export function AddMemberForm({ orgId, roles }: { orgId: string; roles: Role[] }) {
   const { pending, exec } = useAction();
@@ -46,13 +46,13 @@ export function AddMemberForm({ orgId, roles }: { orgId: string; roles: Role[] }
       </Field>
       <Field className="sm:w-48">
         <FieldLabel htmlFor="add-role">Role</FieldLabel>
-        <select id="add-role" className={selectClass} value={roleKey} onChange={(e) => setRoleKey(e.target.value)}>
-          {roles.map((r) => (
-            <option key={r.key} value={r.key}>
-              {r.name}
-            </option>
-          ))}
-        </select>
+        <Dropdown
+          id="add-role"
+          className="w-full"
+          value={roleKey}
+          onChange={setRoleKey}
+          options={roles.map((r) => ({ value: r.key, label: r.name }))}
+        />
       </Field>
       <Button type="submit" disabled={pending || !email}>
         {pending ? "Adding…" : "Add member"}
@@ -62,25 +62,17 @@ export function AddMemberForm({ orgId, roles }: { orgId: string; roles: Role[] }
 }
 
 export function MemberRoleSelect({ orgId, membershipId, current, roles }: { orgId: string; membershipId: string; current: string; roles: Role[] }) {
-  const { pending, exec } = useAction();
+  const role = useOptimisticAction(current);
   return (
-    <select
+    <Dropdown
       aria-label="Role"
-      className={selectClass}
-      value={current}
-      disabled={pending}
-      onChange={(e) => {
-        const roleKey = e.target.value;
-        exec(() => setMemberRole({ orgId, membershipId, roleKey }));
-      }}
-    >
-      {!roles.some((r) => r.key === current) ? <option value={current}>{current || "No role"}</option> : null}
-      {roles.map((r) => (
-        <option key={r.key} value={r.key}>
-          {r.name}
-        </option>
-      ))}
-    </select>
+      className="w-44"
+      value={role.value}
+      placeholder={current || "No role"}
+      disabled={role.pending}
+      onChange={(roleKey) => role.change(roleKey, () => setMemberRole({ orgId, membershipId, roleKey }))}
+      options={roles.map((r) => ({ value: r.key, label: r.name }))}
+    />
   );
 }
 

@@ -14,6 +14,10 @@ type ResendEvent = {
 };
 
 export async function POST(request: Request) {
+  // Optional feature: without the signing secret, events can't be trusted.
+  if (!process.env.RESEND_WEBHOOK_SECRET) {
+    return NextResponse.json({ error: "webhook not configured" }, { status: 503 });
+  }
   const payload = await request.text();
   const svixId = request.headers.get("svix-id");
   const svixTimestamp = request.headers.get("svix-timestamp");

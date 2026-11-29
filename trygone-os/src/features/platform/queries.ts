@@ -261,3 +261,14 @@ export async function listAuditLog({ targetType, page }: { targetType?: string; 
   if (error) throw new Error(error.message);
   return { rows: data ?? [], total: count ?? 0, page: p, pageSize: 100 };
 }
+
+export async function listErrors() {
+  await requirePlatformAdmin();
+  const { data, error } = await createAdminClient()
+    .from("app_errors")
+    .select("id, message, digest, method, path, stack, created_at")
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}

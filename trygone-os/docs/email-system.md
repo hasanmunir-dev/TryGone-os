@@ -268,3 +268,20 @@ Statuses are honest: `accepted` means Resend accepted the API call, `sent` means
 - [ ] Resend webhook → `https://app.trygone.com/api/webhooks/resend`, events: sent, delivered, delivery_delayed, bounced, complained, failed
 - [ ] Vault secrets `app_url`, `internal_api_secret` (see `supabase/README.md`)
 - [ ] Send a test of every template to a seed inbox before enabling each module
+
+## Organization invitations
+
+Sent directly by the server (the link holds a secret token, so it never goes through the outbox). `ORGANIZATION_INVITATION` in the email registry. Account confirmation and sign-in links for invitees are also sent by the app through Resend, so invitations work before Supabase SMTP is configured.
+
+### Using a template hosted in Resend
+
+1. Resend dashboard → Templates → create a template and paste `resend-templates/organization-invitation.html`.
+2. Declare these text variables: `ORGANIZATION_NAME`, `INVITER_NAME`, `ROLE_NAME`, `INVITE_URL`, `EXPIRES_ON`, `PERSONAL_MESSAGE`. The placeholder syntax is `{{{NAME}}}`. `INVITE_URL` is the invitation link.
+3. **Publish** the template, then set `RESEND_INVITATION_TEMPLATE_ID` to its id and restart or redeploy.
+
+The app supplies the sender, subject and reply-to, and HTML-escapes the text values. Leave the variable empty to use the built-in React Email version (`src/emails/organization-invitation.tsx`).
+
+## Account emails and queued email
+
+- Password reset, sign-in codes and invitee confirmation are sent **by the app** through Resend (`ACCOUNT_ACCESS` template, `src/lib/auth/account-emails.ts`), so Supabase SMTP isn't needed. At most 4 per address in 10 minutes. Only addresses that already have an account get reset links and codes.
+- Queued notification email is sent right after the action that queued it. Reminders (task due, overdue) still need the database scheduler: `pg_cron`, `pg_net` and the Vault secrets `app_url` and `internal_api_secret`, with a public `app_url`.

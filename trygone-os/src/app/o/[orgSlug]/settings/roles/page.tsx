@@ -5,7 +5,9 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/shell/page-header";
+import { RoleManager } from "@/features/roles/role-manager";
 import { getRoleMatrix } from "@/lib/data/organization";
+import { can } from "@/lib/permissions/keys";
 
 export const metadata: Metadata = { title: "Roles" };
 
@@ -14,7 +16,7 @@ export default function RolesPage({ params }: PageProps<"/o/[orgSlug]/settings/r
     <div className="mx-auto max-w-6xl">
       <PageHeader
         title="Roles and permissions"
-        description="What each role can do in this organization. Editing roles arrives with member management."
+        description="What each role can do. Assign roles to people from People. Clients have no organization permissions."
       />
       <Suspense fallback={<Skeleton className="h-128 w-full" />}>
         <Roles params={params} />
@@ -33,6 +35,7 @@ async function Roles({ params }: { params: PageProps<"/o/[orgSlug]/settings/role
 
   return (
     <div className="space-y-4">
+      {can(org, "roles.manage") ? <RoleManager org={org} roles={roleList} grants={grants} catalog={catalog} /> : null}
       <div className="flex flex-wrap gap-2">
         {roleList.map((r) => (
           <Badge key={r.id} variant={org.roleKeys.includes(r.key) ? "default" : "outline"} title={r.description ?? undefined}>

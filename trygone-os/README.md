@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TryGone OS
 
-## Getting Started
+Next.js app on Supabase: organizations, projects, clients, messages, teams and HR.
 
-First, run the development server:
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+cp .env.example .env.local      # fill in Supabase and Resend keys
+pnpm dev                        # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Database: run the files in `supabase/migrations/` in order in the Supabase SQL editor (see `supabase/README.md`).
+First super admin: sign the person up in Supabase Auth, then `node scripts/grant-platform-admin.mjs you@example.com`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## How access works
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- **Super admin** (TryGone): every organization, plus `/admin`. Only super admins create organizations.
+- **Everyone else** joins by invitation. There is no public sign-up.
+- **Clients** see only their projects, and never staff names, internal notes or the team chat.
 
-## Learn More
+## Commands
 
-To learn more about Next.js, take a look at the following resources:
+| Command | What it does | Touches live data |
+|---|---|---|
+| `pnpm check` | lint, type check, database tests | no |
+| `pnpm build` | production build | no |
+| `pnpm check:schema` | compare the live database with the migrations | reads only |
+| `pnpm backup` | export tables, accounts and files to `../backups/` | reads only |
+| `E2E_ALLOW_WRITES=1 pnpm test:e2e` | browser test of a running app | **writes**, then cleans up |
+| `E2E_ALLOW_WRITES=1 pnpm test:safeguards` | tries to break access rules | **writes**, then cleans up |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Point the last two at a separate test project once you have one.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+CI (`.github/workflows/ci.yml`) runs the checks and the build on every pull request.
 
-## Deploy on Vercel
+## Documentation
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+`docs/`: architecture, access rules (`rbac-matrix.md`), email, deployment, platform admin, roadmap.

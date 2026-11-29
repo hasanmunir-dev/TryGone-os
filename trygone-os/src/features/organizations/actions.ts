@@ -8,6 +8,7 @@ import { tags } from "@/lib/data/tags";
 import { createClient } from "@/lib/supabase/server";
 import { publicEnv } from "@/lib/env";
 import { sendEmail } from "@/lib/resend/send-email";
+import { safeTimeZone } from "@/features/hr/dates";
 import { slugSchema } from "./slug";
 
 export type CreateOrganizationState = {
@@ -20,6 +21,7 @@ const schema = z.object({
   name: z.string().trim().min(2, "Use at least 2 characters").max(120, "Use at most 120 characters"),
   slug: slugSchema,
   fullName: z.string().trim().max(120).optional(),
+  timezone: z.string().max(64).optional(),
 });
 
 /**
@@ -35,6 +37,7 @@ export async function createOrganization(
     name: String(formData.get("name") ?? ""),
     slug: String(formData.get("slug") ?? "").toLowerCase(),
     fullName: formData.get("fullName") ? String(formData.get("fullName")) : undefined,
+    timezone: formData.get("timezone") ? String(formData.get("timezone")) : undefined,
   };
   const parsed = schema.safeParse(raw);
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values: raw };
@@ -65,9 +68,16 @@ export async function createOrganization(
     if (error?.code === "23514") {
       return { fieldErrors: { slug: ["Use lowercase letters, numbers and hyphens."] }, values: raw };
     }
+    if (error?.code === "42501") return { error: error.message, values: raw };
     console.error("[createOrganization]", error?.code, error?.message);
     return { error: "We couldn't create the organization. Try again.", values: raw };
   }
+
+  // Reminders and attendance use the organization's day, so start with the creator's zone.
+  await supabase
+    .from("organization_settings")
+    .update({ timezone: safeTimeZone(parsed.data.timezone) })
+    .eq("organization_id", org.id);
 
   await supabase
     .from("profiles")

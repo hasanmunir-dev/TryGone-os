@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { SearchIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/shell/page-header";
@@ -23,7 +23,15 @@ const FILTERS: { value: OrgStatusFilter; label: string }[] = [
 export default function AdminOrganizationsPage({ searchParams }: PageProps<"/admin/organizations">) {
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeader title="Organizations" description="Every workspace on TryGone OS." />
+      <PageHeader
+        title="Organizations"
+        description="Every workspace on TryGone OS."
+        actions={
+          <Link href="/onboarding" className={buttonVariants()}>
+            New organization
+          </Link>
+        }
+      />
       <Suspense fallback={<Skeleton className="h-96 w-full" />}>
         <Organizations searchParams={searchParams} />
       </Suspense>

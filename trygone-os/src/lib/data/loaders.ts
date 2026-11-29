@@ -27,6 +27,8 @@ export type MembershipRow = {
   logoPath: string | null;
   roleKeys: string[];
   grantsAll: boolean;
+  /** Only external (client) roles: sees the projects they were added to. */
+  isExternal: boolean;
   rolePermissions: string[];
 };
 
@@ -36,7 +38,7 @@ export async function queryMemberships(userId: string): Promise<MembershipRow[]>
   const { data, error } = await admin
     .from("organization_memberships")
     .select(
-      "id, organization:organizations!inner(id, name, slug, logo_path, deleted_at), membership_roles(role:roles(key, grants_all, role_permissions(permission_key)))",
+      "id, organization:organizations!inner(id, name, slug, logo_path, deleted_at), membership_roles(role:roles(key, grants_all, is_external, role_permissions(permission_key)))",
     )
     .eq("user_id", userId)
     .eq("status", "active")
@@ -55,6 +57,7 @@ export async function queryMemberships(userId: string): Promise<MembershipRow[]>
         logoPath: m.organization.logo_path,
         roleKeys: roles.map((r) => r.key).sort(),
         grantsAll: roles.some((r) => r.grants_all),
+        isExternal: !roles.some((r) => !r.is_external),
         rolePermissions: [...new Set(roles.flatMap((r) => r.role_permissions.map((p) => p.permission_key)))].sort(),
       };
     })
@@ -69,6 +72,38 @@ export async function cachedMemberships(userId: string): Promise<MembershipRow[]
   // Renaming an organization also refreshes every member's switcher.
   for (const row of rows) cacheTag(tags.org(row.id));
   return rows;
+}
+
+/** Uncached: is this user a super admin (platform admin)? Fails closed. */
+export async function queryIsSuperAdmin(userId: string): Promise<boolean> {
+  const { data, error } = await createAdminClient()
+    .from("platform_admins")
+    .select("user_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) console.error("[super admin] check failed", error.message);
+  return Boolean(data);
+}
+
+/** For rendering only. Server Actions use queryIsSuperAdmin(). */
+export async function cachedIsSuperAdmin(userId: string): Promise<boolean> {
+  "use cache: remote";
+  cacheTag(tags.platformAdmins);
+  cacheLife({ stale: 300, revalidate: 60, expire: 3600 });
+  return queryIsSuperAdmin(userId);
+}
+
+/** Uncached: an active organization by slug, for super admins who are not members. */
+export async function queryActiveOrganization(slug: string) {
+  const { data, error } = await createAdminClient()
+    .from("organizations")
+    .select("id, name, slug, logo_path")
+    .eq("slug", slug)
+    .is("deleted_at", null)
+    .is("suspended_at", null)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data;
 }
 
 export async function cachedPermissionKeys(): Promise<string[]> {
@@ -145,7 +180,7 @@ export async function cachedRoleMatrix(orgId: string) {
   const [roles, grants] = await Promise.all([
     admin
       .from("roles")
-      .select("id, key, name, description, grants_all, is_system")
+      .select("id, key, name, description, grants_all, is_system, is_external")
       .eq("organization_id", orgId)
       .order("position"),
     admin.from("role_permissions").select("role_id, permission_key").eq("organization_id", orgId),

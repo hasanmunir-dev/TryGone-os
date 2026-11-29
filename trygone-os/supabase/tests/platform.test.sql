@@ -9,6 +9,7 @@ do $$ begin
 end $$;
 
 -- TEST: setup fixtures persist (committed)
+update private.app_settings set open_organization_creation = true;
 insert into auth.users (id, email, email_confirmed_at) values
   ('00000000-0000-0000-0000-0000000000a1', 'owner@acme.com', now()),
   ('00000000-0000-0000-0000-0000000000b1', 'member@acme.com', now()),
@@ -78,7 +79,7 @@ select t_as('00000000-0000-0000-0000-0000000000b1');
 set local role authenticated;
 select t_assert((select count(*) from organizations) = 1, 'member sees acme');
 select t_assert((select count(*) from my_organizations()) = 1, 'member has acme in switcher');
-select t_assert((select count(*) from roles) = 11, 'member reads roles');
+select t_assert((select count(*) from roles) = 12, 'member reads roles');
 
 -- TEST: suspension locks members out of the organization and all its rows
 update organizations set suspended_at = now(), suspended_reason = 'billing' where slug = 'acme';
@@ -96,7 +97,7 @@ update organizations set suspended_at = now() where slug = 'acme';
 select t_as('00000000-0000-0000-0000-0000000000c1');
 set local role authenticated;
 select t_assert((select count(*) from organizations) = 1, 'other owner still sees their org');
-select t_assert((select count(*) from roles) = 11, 'other owner still reads their roles');
+select t_assert((select count(*) from roles) = 12, 'other owner still reads their roles');
 select t_assert((select is_owner from my_organizations()), 'other owner still owner');
 
 -- TEST: suspended org rows hidden even when queried by id

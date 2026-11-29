@@ -40,6 +40,8 @@ async function OrganizationShell({ params, children }: { params: Promise<{ orgSl
     roleKeys: o.roleKeys,
     permissions: o.permissions,
     isOwner: o.isOwner,
+    isExternal: o.isExternal,
+    isSuperAdmin: o.isSuperAdmin,
   });
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
 
@@ -58,7 +60,7 @@ async function OrganizationShell({ params, children }: { params: Promise<{ orgSl
           <div className="min-w-0 flex-1">
             <Breadcrumbs orgSlug={current.slug} orgName={current.name} />
           </div>
-          <SearchButton />
+          <SearchButton orgSlug={current.slug} />
           <NotificationsBell userId={user.id} organizationId={current.id} />
         </header>
         <div className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</div>

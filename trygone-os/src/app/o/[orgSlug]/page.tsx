@@ -5,7 +5,10 @@ import { ArrowRightIcon, CheckCircle2Icon, CircleIcon, ShieldCheckIcon, UsersIco
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getCurrentUser } from "@/lib/auth/dal";
+import { MyTaskList } from "@/features/projects/components/my-tasks";
+import { getMyTasks, getProjects } from "@/features/projects/queries";
+import { getCurrentUser, getOrganization, type MyOrganization } from "@/lib/auth/dal";
+import { can } from "@/lib/permissions/keys";
 import { getOrganizationOverview } from "@/lib/data/organization";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -20,6 +23,9 @@ export default function DashboardPage({ params }: PageProps<"/o/[orgSlug]">) {
 
 async function Dashboard({ params }: { params: PageProps<"/o/[orgSlug]">["params"] }) {
   const { orgSlug } = await params;
+  const membership = await getOrganization(orgSlug);
+  if (membership.isExternal) return <ClientDashboard org={membership} />;
+  const projects = await getProjects(membership.id);
   // Membership-checked, then served from the server cache (tag org:{id}).
   const [user, { org, activeMembers, roles }] = await Promise.all([getCurrentUser(), getOrganizationOverview(orgSlug)]);
   const members = { count: activeMembers };
@@ -30,9 +36,14 @@ async function Dashboard({ params }: { params: PageProps<"/o/[orgSlug]">["params
   const checklist = [
     { label: "Create your organization", done: true },
     { label: "Complete your profile", done: Boolean(user.fullName), href: "/account" },
-    { label: "Invite your team", done: (members.count ?? 0) > 1, soon: true },
+    {
+      label: "Invite your team",
+      done: (members.count ?? 0) > 1,
+      href: can(org, "members.invite") ? `/o/${org.slug}/people` : undefined,
+    },
     { label: "Review roles and permissions", done: false, href: `/o/${org.slug}/settings/roles` },
-    { label: "Start your first project", done: false, soon: true },
+    { label: "Start your first project", done: projects.length > 0, href: `/o/${org.slug}/projects` },
+    { label: "Set up teams", done: false, href: `/o/${org.slug}/teams` },
   ];
 
   return (
@@ -78,7 +89,7 @@ async function Dashboard({ params }: { params: PageProps<"/o/[orgSlug]">["params
       <Card>
         <CardHeader>
           <CardTitle className="font-serif text-2xl font-normal">Getting started</CardTitle>
-          <CardDescription>Set up the basics. More modules switch on as they ship.</CardDescription>
+          <CardDescription>Set up the basics.</CardDescription>
         </CardHeader>
         <CardContent>
           <ul className="divide-y">
@@ -90,7 +101,6 @@ async function Dashboard({ params }: { params: PageProps<"/o/[orgSlug]">["params
                   <CircleIcon className="size-5 text-muted-foreground/50" />
                 )}
                 <span className={item.done ? "text-muted-foreground line-through decoration-1" : ""}>{item.label}</span>
-                {item.soon && !item.done ? <Badge variant="outline" className="ml-auto">Coming soon</Badge> : null}
                 {item.href && !item.done ? (
                   <Link href={item.href} className="ml-auto inline-flex items-center gap-1 text-sm text-primary hover:underline">
                     Open <ArrowRightIcon className="size-3.5" />
@@ -101,6 +111,52 @@ async function Dashboard({ params }: { params: PageProps<"/o/[orgSlug]">["params
           </ul>
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+/** Clients see their projects and their own tasks, nothing about the organization. */
+async function ClientDashboard({ org }: { org: MyOrganization }) {
+  const [user, projects, tasks] = await Promise.all([getCurrentUser(), getProjects(org.id), getMyTasks(org.id)]);
+  const firstName = (user.fullName ?? user.email).split(/[\s@]/)[0];
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-8">
+      <div>
+        <h1 className="font-serif text-4xl capitalize">{firstName}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Your work with {org.name}.</p>
+      </div>
+      <section className="space-y-3">
+        <h2 className="font-serif text-2xl">Your projects</h2>
+        {projects.length ? (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {projects.map((p) => (
+              <li key={p.id} className="rounded-xl border bg-card p-4">
+                <Link href={`/o/${org.slug}/projects/${p.key}`} className="font-serif text-xl hover:underline">
+                  {p.name}
+                </Link>
+                <p className="text-xs text-muted-foreground">
+                  {p.doneTasks} of {p.totalTasks} tasks done
+                </p>
+                <Link
+                  href={`/o/${org.slug}/projects/${p.key}/discussion`}
+                  className="mt-3 inline-flex items-center gap-1 text-sm text-primary hover:underline"
+                >
+                  Message the team <ArrowRightIcon className="size-3.5" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">
+            You haven&apos;t been added to a project yet.
+          </p>
+        )}
+      </section>
+      <section className="space-y-3">
+        <h2 className="font-serif text-2xl">Assigned to you</h2>
+        <MyTaskList orgSlug={org.slug} tasks={tasks} />
+      </section>
     </div>
   );
 }

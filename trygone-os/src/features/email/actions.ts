@@ -1,10 +1,16 @@
 "use server";
 
-import { getCurrentUser, PermissionError, requirePermission } from "@/lib/auth/dal";
+import { getCurrentUser, getUserId, PermissionError, requirePermission } from "@/lib/auth/dal";
+import { sendQueuedEmailsSoon } from "@/lib/resend/dispatch";
 import { publicEnv } from "@/lib/env";
 import { sendEmail } from "@/lib/resend/send-email";
 
 export type TestEmailResult = { ok: boolean; message: string };
+
+/** After a browser-side write that queued email, such as a mention in a message. */
+export async function flushEmails(): Promise<void> {
+  if (await getUserId()) sendQueuedEmailsSoon();
+}
 
 /**
  * Privileged operation (uses the Resend secret) → Server Action. Re-checks

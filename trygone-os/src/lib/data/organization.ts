@@ -1,5 +1,5 @@
 import "server-only";
-import { getOrganization } from "@/lib/auth/dal";
+import { getInternalOrganization as getOrganization } from "@/lib/auth/dal";
 import {
   cachedOrganizationOverview,
   cachedOrganizationProfile,
@@ -8,8 +8,8 @@ import {
 } from "./loaders";
 
 // Authorized, server-cached organization reads. Each one resolves the slug
-// through the caller's own memberships first (404 otherwise), then reads the
-// cache by organization id. Pages import these, never the loaders.
+// through the caller's own memberships first (404 otherwise, and 404 for
+// clients), then reads the cache by organization id. Pages import these, never the loaders.
 
 export async function getOrganizationOverview(slug: string) {
   const org = await getOrganization(slug);

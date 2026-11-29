@@ -28,6 +28,18 @@ Done: 1–7, auth templates for 8, and an end-to-end verification script (46 che
 
 Exit: a new user can sign up, confirm by email (via Resend), create an organization and land in the shell on `app.trygone.com`.
 
+## Delivered 2026-11-29 (parts of phases 2–4)
+
+Invitations (email and copyable token links, resend, revoke, accept for new and existing users, optional Resend template), People page (roles, removal), Client role, super admin access, projects (board with drag and drop, list, task detail, subtasks, assignees, comments, activity, My tasks), project access by person and role, project discussion. Requires migration `20261129000100`.
+
+Added next (requires `20261129000200`): channels, direct and group messages, attachments on tasks and messages, departments and teams, role editor, HR (attendance, leave and balances, holidays, employee details and history, performance reviews).
+
+Then (`20261129000300`, `000400`): administrators control everything, clients see progress but not staff, shadcn dropdowns, project progress, error page, schema check.
+
+Then (`20261129000500`): invitation-only access, internal comments and team chat, enforced leave limits, search, labels, sprints, load earlier messages, password reset through Resend, error log, backup script, CI.
+
+Not built: onboarding emails, milestones, task dependencies, time tracking, calendar, message threads and reactions. Academy, finance and phases 7–8 are untouched.
+
 ## Phase 2: Organization and people
 
 Members directory (TanStack Table), invitations (create, resend, revoke, accept for new and existing users), roles and permissions editor (escalation-safe), departments, teams, person profiles (employee/intern/student/trainer/mentor), member suspend/remove, onboarding checklist, `ORGANIZATION_INVITATION`, `WELCOME`, `ROLE_CHANGED` emails.

@@ -10,7 +10,6 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
@@ -41,7 +40,10 @@ export function AppSidebar({
       </SidebarHeader>
       <SidebarContent>
         {NAV.map((section, i) => {
-          const items = section.items.filter((item) => !item.permission || org.permissions.includes(item.permission));
+          const items = section.items.filter(
+            (item) =>
+              (!org.isExternal || item.client) && (!item.permission || org.permissions.includes(item.permission)),
+          );
           if (items.length === 0) return null;
           return (
             <SidebarGroup key={section.label ?? i}>
@@ -49,31 +51,18 @@ export function AppSidebar({
               <SidebarMenu>
                 {items.map((item) => {
                   const href = base + item.href;
-                  const active = item.href === "" ? pathname === base : pathname === href;
+                  // "/settings" has sibling items below it; other sections own their sub-pages.
+                  const active =
+                    item.href === "" || item.href === "/settings"
+                      ? pathname === href
+                      : pathname === href || pathname.startsWith(`${href}/`);
                   const Icon = item.icon;
                   return (
                     <SidebarMenuItem key={item.label}>
-                      {item.soon ? (
-                        <SidebarMenuButton
-                          disabled
-                          aria-disabled
-                          tooltip={`${item.label} (coming soon)`}
-                          className="opacity-55"
-                        >
-                          <Icon />
-                          <span>{item.label}</span>
-                        </SidebarMenuButton>
-                      ) : (
-                        <SidebarMenuButton isActive={active} tooltip={item.label} render={<Link href={href} />}>
-                          <Icon />
-                          <span>{item.label}</span>
-                        </SidebarMenuButton>
-                      )}
-                      {item.soon ? (
-                        <SidebarMenuBadge className="text-[0.65rem] font-normal tracking-wide text-muted-foreground uppercase">
-                          Soon
-                        </SidebarMenuBadge>
-                      ) : null}
+                      <SidebarMenuButton isActive={active} tooltip={item.label} render={<Link href={href} />}>
+                        <Icon />
+                        <span>{item.label}</span>
+                      </SidebarMenuButton>
                     </SidebarMenuItem>
                   );
                 })}

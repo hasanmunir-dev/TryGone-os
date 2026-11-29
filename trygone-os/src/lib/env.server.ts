@@ -22,6 +22,10 @@ export const serverEnv = {
   get internalApiSecret() {
     return required("INTERNAL_API_SECRET");
   },
+  /** Optional: a published Resend template for invitations (see resend-templates/). */
+  get resendInvitationTemplateId() {
+    return process.env.RESEND_INVITATION_TEMPLATE_ID?.trim() || undefined;
+  },
   get emailFromNotifications() {
     return process.env.EMAIL_FROM_NOTIFICATIONS ?? "TryGone <notifications@notify.trygone.com>";
   },

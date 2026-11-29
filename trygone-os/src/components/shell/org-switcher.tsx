@@ -23,7 +23,8 @@ function OrgMark({ name }: { name: string }) {
 }
 
 export function OrgSwitcher({ current, orgs }: { current: ShellOrg; orgs: ShellOrg[] }) {
-  const roleLabel = current.isOwner ? "Owner" : current.roleKeys.map((k) => k.replace(/_/g, " ")).join(", ") || "Member";
+  const roles = current.roleKeys.map((k) => k.replace(/_/g, " ")).join(", ");
+  const roleLabel = current.isSuperAdmin ? "Super admin" : current.isOwner ? "Owner" : roles || "Member";
 
   return (
     <SidebarMenu>
@@ -50,10 +51,14 @@ export function OrgSwitcher({ current, orgs }: { current: ShellOrg; orgs: ShellO
                 </DropdownMenuItem>
               ))}
             </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem render={<Link href="/onboarding" />}>
-              <PlusIcon /> Create organization
-            </DropdownMenuItem>
+            {current.isSuperAdmin ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem render={<Link href="/onboarding" />}>
+                  <PlusIcon /> Create organization
+                </DropdownMenuItem>
+              </>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>

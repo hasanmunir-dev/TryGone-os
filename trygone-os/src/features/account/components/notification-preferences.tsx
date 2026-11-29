@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { Dropdown } from "@/components/forms/dropdown";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import type { Database } from "@/types/database.types";
@@ -125,16 +126,17 @@ export function NotificationPreferences({
           <label htmlFor="digest" className="text-sm font-medium">
             Digest email
           </label>
-          <select
+          <Dropdown
             id="digest"
+            className="w-32"
             value={digest}
-            onChange={(e) => updateSettings({ digest_frequency: e.target.value as Digest })}
-            className="h-8 rounded-lg border border-input bg-background px-2 text-sm"
-          >
-            <option value="off">Off</option>
-            <option value="daily">Daily</option>
-            <option value="weekly">Weekly</option>
-          </select>
+            onChange={(next) => updateSettings({ digest_frequency: next as Digest })}
+            options={[
+              { value: "off", label: "Off" },
+              { value: "daily", label: "Daily" },
+              { value: "weekly", label: "Weekly" },
+            ]}
+          />
         </div>
       </div>
       <p className="text-xs text-muted-foreground">

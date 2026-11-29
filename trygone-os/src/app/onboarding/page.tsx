@@ -5,15 +5,46 @@ import { Logo } from "@/components/brand/logo";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser, getMyOrganizations } from "@/lib/auth/dal";
 import { publicEnv } from "@/lib/env";
+import { getPlatformAdmin } from "@/lib/platform/admin";
 import { CreateOrganizationForm } from "@/features/organizations/components/create-organization-form";
 import { UserMenu } from "@/components/shell/user-menu";
 
-export const metadata: Metadata = { title: "Set up your workspace" };
+export const metadata: Metadata = { title: "Your organizations" };
 
 async function Onboarding() {
   const user = await getCurrentUser();
-  const orgs = await getMyOrganizations();
+  const [orgs, superAdmin] = await Promise.all([getMyOrganizations(), getPlatformAdmin()]);
   const appHost = new URL(publicEnv.appUrl).host;
+  const mine = orgs.length ? (
+    <div className="mt-6 border-t pt-6">
+      <p className="mb-2 text-sm text-muted-foreground">Or go back to</p>
+      <ul className="space-y-1">
+        {orgs.map((o) => (
+          <li key={o.id}>
+            <Link href={`/o/${o.slug}`} className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+              {o.name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  ) : null;
+
+  // Only TryGone creates organizations; everyone else joins by invitation.
+  if (!superAdmin) {
+    return (
+      <>
+        <div className="space-y-2">
+          <h1 className="font-serif text-3xl">{orgs.length ? "Your organizations" : "No organization yet"}</h1>
+          <p className="text-sm text-muted-foreground">
+            Ask your administrator to invite <span className="font-medium text-foreground">{user.email}</span>, then open
+            the link in the invitation email.
+          </p>
+        </div>
+        {mine}
+      </>
+    );
+  }
 
   return (
     <>
@@ -29,22 +60,9 @@ async function Onboarding() {
       </div>
       <CreateOrganizationForm askName={!user.fullName} appHost={appHost} />
       <p className="mt-8 text-sm text-muted-foreground">
-        Joining an existing team? Ask an administrator to invite <span className="font-medium text-foreground">{user.email}</span>.
+        To hand it over, invite the customer from People with the Owner role.
       </p>
-      {orgs.length ? (
-        <div className="mt-6 border-t pt-6">
-          <p className="mb-2 text-sm text-muted-foreground">Or go back to</p>
-          <ul className="space-y-1">
-            {orgs.map((o) => (
-              <li key={o.id}>
-                <Link href={`/o/${o.slug}`} className="text-sm font-medium text-primary underline-offset-4 hover:underline">
-                  {o.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      {mine}
     </>
   );
 }

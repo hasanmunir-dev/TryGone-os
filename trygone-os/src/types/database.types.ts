@@ -14,6 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
+      app_errors: {
+        Row: {
+          created_at: string
+          digest: string | null
+          id: number
+          message: string
+          method: string | null
+          path: string | null
+          stack: string | null
+        }
+        Insert: {
+          created_at?: string
+          digest?: string | null
+          id?: never
+          message: string
+          method?: string | null
+          path?: string | null
+          stack?: string | null
+        }
+        Update: {
+          created_at?: string
+          digest?: string | null
+          id?: never
+          message?: string
+          method?: string | null
+          path?: string | null
+          stack?: string | null
+        }
+        Relationships: []
+      }
       applications: {
         Row: {
           answers: Json
@@ -623,6 +653,8 @@ export type Database = {
           created_by: string | null
           description: string | null
           direct_key: string | null
+          is_project_thread: boolean
+          is_internal: boolean
           id: string
           is_private: boolean
           kind: Database["public"]["Enums"]["conversation_kind"]
@@ -641,6 +673,8 @@ export type Database = {
           created_by?: string | null
           description?: string | null
           direct_key?: string | null
+          is_project_thread?: boolean
+          is_internal?: boolean
           id?: string
           is_private?: boolean
           kind: Database["public"]["Enums"]["conversation_kind"]
@@ -659,6 +693,8 @@ export type Database = {
           created_by?: string | null
           description?: string | null
           direct_key?: string | null
+          is_project_thread?: boolean
+          is_internal?: boolean
           id?: string
           is_private?: boolean
           kind?: Database["public"]["Enums"]["conversation_kind"]
@@ -2789,6 +2825,42 @@ export type Database = {
           },
         ]
       }
+      organization_invitation_projects: {
+        Row: {
+          access: Database["public"]["Enums"]["project_role"]
+          invitation_id: string
+          organization_id: string
+          project_id: string
+        }
+        Insert: {
+          access?: Database["public"]["Enums"]["project_role"]
+          invitation_id: string
+          organization_id: string
+          project_id: string
+        }
+        Update: {
+          access?: Database["public"]["Enums"]["project_role"]
+          invitation_id?: string
+          organization_id?: string
+          project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_invitation_projects_invitation_id_organization_id_fkey"
+            columns: ["invitation_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "organization_invitations"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "organization_invitation_projects_project_id_organization_id_fkey"
+            columns: ["project_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
       organization_invitation_roles: {
         Row: {
           invitation_id: string
@@ -3357,6 +3429,48 @@ export type Database = {
           },
         ]
       }
+      project_role_access: {
+        Row: {
+          access: Database["public"]["Enums"]["project_role"]
+          added_by: string | null
+          created_at: string
+          organization_id: string
+          project_id: string
+          role_id: string
+        }
+        Insert: {
+          access?: Database["public"]["Enums"]["project_role"]
+          added_by?: string | null
+          created_at?: string
+          organization_id: string
+          project_id: string
+          role_id: string
+        }
+        Update: {
+          access?: Database["public"]["Enums"]["project_role"]
+          added_by?: string | null
+          created_at?: string
+          organization_id?: string
+          project_id?: string
+          role_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_role_access_project_id_organization_id_fkey"
+            columns: ["project_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "project_role_access_role_id_organization_id_fkey"
+            columns: ["role_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "roles"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
       projects: {
         Row: {
           completed_at: string | null
@@ -3480,6 +3594,7 @@ export type Database = {
           created_at: string
           description: string | null
           grants_all: boolean
+          is_external: boolean
           id: string
           is_system: boolean
           key: string
@@ -3492,6 +3607,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           grants_all?: boolean
+          is_external?: boolean
           id?: string
           is_system?: boolean
           key: string
@@ -3504,6 +3620,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           grants_all?: boolean
+          is_external?: boolean
           id?: string
           is_system?: boolean
           key?: string
@@ -3897,6 +4014,7 @@ export type Database = {
           created_at: string
           deleted_at: string | null
           edited_at: string | null
+          is_internal: boolean
           id: string
           mentioned_user_ids: string[]
           organization_id: string
@@ -3909,6 +4027,7 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           edited_at?: string | null
+          is_internal?: boolean
           id?: string
           mentioned_user_ids?: string[]
           organization_id: string
@@ -3921,6 +4040,7 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           edited_at?: string | null
+          is_internal?: boolean
           id?: string
           mentioned_user_ids?: string[]
           organization_id?: string
@@ -4722,6 +4842,46 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      delete_role: {
+        Args: { p_role_id: string }
+        Returns: undefined
+      }
+      save_role: {
+        Args: {
+          p_description: string
+          p_name: string
+          p_organization_id: string
+          p_permissions: string[]
+          p_role_id: string
+        }
+        Returns: string
+      }
+      my_project_access: {
+        Args: { p_project_id: string }
+        Returns: string
+      }
+      project_people: {
+        Args: { p_project_id: string }
+        Returns: {
+          access: string
+          email: string
+          full_name: string
+          is_external: boolean
+          user_id: string
+        }[]
+      }
+      set_invitation_projects: {
+        Args: {
+          p_access?: Database["public"]["Enums"]["project_role"]
+          p_invitation_id: string
+          p_project_ids: string[]
+        }
+        Returns: undefined
+      }
+      set_member_role: {
+        Args: { p_membership_id: string; p_role_id: string }
+        Returns: undefined
+      }
       accept_invitation: { Args: { p_token: string }; Returns: string }
       claim_email_outbox: {
         Args: { p_limit?: number }

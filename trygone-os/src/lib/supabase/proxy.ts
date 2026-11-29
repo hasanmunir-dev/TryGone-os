@@ -6,7 +6,7 @@ import { publicEnv } from "@/lib/env";
 /** Paths that need a session. Everything else is public. */
 const PROTECTED_PREFIXES = ["/o/", "/onboarding", "/account", "/admin"];
 /** Signed-in users are sent away from these. */
-const GUEST_ONLY = ["/login", "/signup", "/forgot-password"];
+const GUEST_ONLY = ["/login", "/forgot-password"];
 
 function matches(pathname: string, prefixes: string[]) {
   return prefixes.some((p) => pathname === p.replace(/\/$/, "") || pathname.startsWith(p));

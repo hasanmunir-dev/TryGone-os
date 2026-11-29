@@ -6,6 +6,7 @@ do $$ begin
 end $$;
 
 -- TEST: setup fixtures persist (committed)
+update private.app_settings set open_organization_creation = true;
 insert into auth.users (id, email, email_confirmed_at) values
   ('00000000-0000-0000-0000-00000000000a', 'alice@trygone.com', now()),
   ('00000000-0000-0000-0000-00000000000b', 'bob@trygone.com', now()),

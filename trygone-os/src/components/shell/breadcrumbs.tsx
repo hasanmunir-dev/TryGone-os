@@ -22,9 +22,10 @@ export function Breadcrumbs({ orgSlug, orgName }: { orgSlug: string; orgName: st
     { href: base, label: orgName },
     ...segments.map((segment, i) => ({
       href: `${base}/${segments.slice(0, i + 1).join("/")}`,
-      label: SEGMENT_LABELS[segment] ?? decodeURIComponent(segment),
+      label: SEGMENT_LABELS[segment] ?? (/^[0-9a-f-]{36}$/i.test(segment) ? "Details" : decodeURIComponent(segment)),
     })),
-  ];
+    // /projects/KEY/tasks has no page of its own (the board is the task view).
+  ].filter((_, i) => !(segments[0] === "projects" && segments[2] === "tasks" && i === 3));
 
   return (
     <Breadcrumb>

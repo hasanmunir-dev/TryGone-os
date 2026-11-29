@@ -63,7 +63,7 @@ async function Organization({ params }: { params: PageProps<"/admin/organization
             <Link
               href={`/o/${org.slug}`}
               className="inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-[0.8rem] text-muted-foreground hover:bg-muted"
-              title="Opens only if you're a member"
+              title="Open this workspace as super admin"
             >
               <ExternalLinkIcon className="size-3.5" /> Open workspace
             </Link>

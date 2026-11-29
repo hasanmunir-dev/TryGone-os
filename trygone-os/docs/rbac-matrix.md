@@ -56,11 +56,32 @@ Notes:
 - "C-level" is a title (`employee_profiles.executive_title`) plus roles; give a CEO the Owner role and a CFO Finance manager (plus Admin if they also run the workspace).
 - Every active member, whatever their roles, can: read the member directory and teams, read published programs/courses/workshops, use public channels, keep personal todos, request leave, record their own attendance, and see their own HR records, enrollments, submissions, published evaluations and certificates.
 
+### Client (external role)
+
+`roles.is_external = true`. A membership whose roles are all external (or that has no role) is a **client**. Client roles can't hold organization permissions.
+
+| A client can | A client cannot |
+|---|---|
+| See projects they were added to, directly or through a role, even private ones | See other projects, including organization-visible ones |
+| Read their tasks, comments and activity; comment; read and post in the project discussion | Read the member directory, roles, teams, departments, channels, HR, finance, academy, documents or settings |
+| Create and edit tasks, when added as **member** | Lead a project, manage its people or settings, create projects, invite anyone |
+| See the names and emails of people they work with | See other people's time entries, or start direct messages |
+
+In SQL, `private.my_org_ids()` returns only organizations where you are **internal**, so "members can read" policies exclude clients by default. `private.my_member_org_ids()` includes client memberships.
+
+### Super admin
+
+Platform admins hold every permission in every active organization. See `platform-admin.md`.
+
+### Project access
+
+A person has access through a seat (`project_members`: lead, member, viewer), an organization role (`project_role_access`: member, viewer), the project's team, or, for internal members, organization visibility or `projects.view_all`.
+
 ## 2. Row scopes (beyond organization permissions)
 
 | Domain | Read | Write |
 |---|---|---|
-| Projects | `visibility = organization` for all members; private projects for project members, members of the project's team, and `projects.view_all` | Project `lead`/`member`, team members, `projects.manage_all`. `viewer` can read and comment only. Settings, workflow, members, milestones, sprints: project lead or `projects.manage_all`. |
+| Projects | `visibility = organization` for all internal members; role grants; private projects for project members, members of the project's team, and `projects.view_all` | Project `lead`/`member`, team members, `projects.manage_all`. `viewer` can read and comment only. Settings, workflow, members, milestones, sprints: project lead or `projects.manage_all`. |
 | Tasks and children | Same as project read | Tasks/assignees/labels/dependencies: project writers. Comments/attachments: anyone who can read. Edit or delete a comment: its author (managers can delete). |
 | Time entries | Project readers | Own entries only, on writable projects |
 | Task evaluations | Evaluator; evaluatee once `is_shared`; project managers | Project managers or `academy.evaluate` holders who can see the project |
@@ -122,3 +143,22 @@ Helpers (all `SECURITY DEFINER`, `stable`, `search_path = ''`): `my_org_ids`, `o
 ## 6. Tested
 
 `supabase/tests/rbac.test.sql` and `domains.test.sql` (52 cases, run with PGlite) cover: org isolation, invitations (wrong email, unconfirmed email, duplicates, token rotation, single use), escalation, last owner, removed members, private projects, viewer limits, forged organization ids, channel role escalation, message editing, expense/leave self-approval, ledger immutability, admin blindness to finance audit rows, attendance limits, certificate verification, anon lockout, document sharing and storage paths, realtime topics, job permissions, reminders de-duplication, outbox claiming/backoff and suppression.
+
+## 7. Rules added by 20261129000200
+
+| Area | Rule |
+|---|---|
+| Task and conversation files | Anyone who can see the task or conversation reads and adds files (clients included). Replacing or deleting needs the uploader, a project lead, or a conversation moderator |
+| Attachments | The stored path must be inside that task's or conversation's folder; message files can only be added to your own message |
+| Teams | Clients cannot join. A team shared with a project gives its members edit access |
+| Roles | `save_role` runs with the caller's rights; `delete_role` refuses system roles, roles in use and roles in pending invitations |
+| Attendance | Self-service check-in and check-out times are set by the database |
+| Leave | Days are counted by the database (Monday to Friday, minus holidays); overlapping requests are refused |
+| Reviews | Nobody reviews themselves; no assessment or rating while the self review is open |
+
+## 8. Changes in 20261129000300
+
+These replace earlier statements in this document.
+
+- **Administrator** holds every permission, including finance, HR and billing, and cannot be weakened. Only an Owner can change another Owner or grant the Owner role.
+- **Clients** never see staff: no names, emails, assignees, activity, role grants, direct messages, groups or channels. Staff appear to them as "{organization} team", in the app, notifications, emails and invitations. They see other clients on the same project, and whatever staff type into titles, descriptions, comments, messages and file names.

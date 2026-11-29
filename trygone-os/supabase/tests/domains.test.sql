@@ -6,6 +6,7 @@ do $$ begin
 end $$;
 
 -- TEST: fixtures (committed)
+update private.app_settings set open_organization_creation = true;
 insert into auth.users (id, email, email_confirmed_at) values
   ('00000000-0000-0000-0000-00000000000a', 'alice@trygone.com', now()),
   ('00000000-0000-0000-0000-00000000000b', 'bob@trygone.com', now()),
@@ -267,14 +268,25 @@ select t_assert((select amount from financial_transactions) = 500, 'update had n
 reset role;
 update financial_transactions set amount = 1;
 
--- TEST: admin without finance.view sees core audit rows but no finance audit rows
+-- TEST: a role without finance.view sees core audit rows but no finance audit rows
 select t_as('00000000-0000-0000-0000-00000000000b');
 set local role authenticated;
 insert into expenses (organization_id, title, amount, expense_date, status) values (t_org(), 'Audit me', 10, current_date, 'submitted');
+-- Administrators now hold every permission, so use a custom role with audit.view only.
+reset role;
+select set_config('request.jwt.claims', '', true);
+insert into roles (organization_id, key, name) values (t_org(), 'auditor', 'Auditor');
+insert into role_permissions (role_id, organization_id, permission_key) values (t_role('auditor'), t_org(), 'audit.view');
+delete from membership_roles where membership_id = (select id from organization_memberships
+  where organization_id = t_org() and user_id = '00000000-0000-0000-0000-00000000000f');
+insert into membership_roles (membership_id, role_id, organization_id)
+  select id, t_role('auditor'), organization_id from organization_memberships
+   where organization_id = t_org() and user_id = '00000000-0000-0000-0000-00000000000f';
 select t_as('00000000-0000-0000-0000-00000000000f');
-select t_assert((select count(*) from audit_logs where domain = 'core') > 0, 'admin sees core audit');
-select t_assert((select count(*) from audit_logs where domain = 'finance') = 0, 'admin blind to finance audit');
-select t_assert((select count(*) from expenses) = 0, 'admin blind to expenses');
+set local role authenticated;
+select t_assert((select count(*) from audit_logs where domain = 'core') > 0, 'auditor sees core audit');
+select t_assert((select count(*) from audit_logs where domain = 'finance') = 0, 'auditor blind to finance audit');
+select t_assert((select count(*) from expenses) = 0, 'auditor blind to expenses');
 select t_as('00000000-0000-0000-0000-00000000000a');
 select t_assert((select count(*) from audit_logs where domain = 'finance') > 0, 'owner sees finance audit');
 
@@ -282,7 +294,8 @@ select t_assert((select count(*) from audit_logs where domain = 'finance') > 0, 
 select t_as('00000000-0000-0000-0000-00000000000b');
 set local role authenticated;
 insert into leave_requests (organization_id, leave_type_id, starts_on, ends_on, days, status)
-  select t_org(), id, current_date + 7, current_date + 8, 2, 'approved' from leave_types where code = 'annual';
+  select t_org(), id, current_date + (8 - extract(isodow from current_date))::int,
+         current_date + (9 - extract(isodow from current_date))::int, 2, 'approved' from leave_types where code = 'annual';
 select t_assert((select status from leave_requests) = 'pending', 'status forced pending');
 select t_as('00000000-0000-0000-0000-00000000000a');
 select decide_leave_request((select id from leave_requests), true, 'enjoy');

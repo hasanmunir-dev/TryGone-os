@@ -1,6 +1,19 @@
 # TryGone OS — Platform administration
 
-Platform admins are TryGone staff who manage the whole application at `/admin`. This role is separate from organization roles: being an Owner of an organization gives no platform access, and being a platform admin gives no membership in any organization.
+Platform admins are the **super admin** role: TryGone staff who manage the whole application at `/admin` and can open **any active organization** (`/o/{slug}`) with every permission, including finance and HR, without being a member. Being an Owner of an organization gives no platform access.
+
+Inside a workspace, super admins:
+
+- see and manage every project, task, project discussion, member, role and invitation;
+- do **not** see direct messages or private groups they weren't added to;
+- are locked out of suspended and archived organizations, like everyone else (reactivate in `/admin` first);
+- aren't listed as members. Their changes there are recorded like any user's (task activity, comment authors), not in the platform audit log.
+
+Introduced by `20261129000100_clients_superadmin_projects.sql`.
+
+**Only super admins create organizations** (`20261129000500`): from **/admin → Organizations → New organization**. The creator becomes its owner; invite the customer with the Owner role to hand it over.
+
+**/admin → Errors** lists server errors recorded by the app (`public.app_errors`). Request headers, cookies and query strings are not stored.
 
 ## What a platform admin can do
 
@@ -16,7 +29,7 @@ Platform admins are TryGone staff who manage the whole application at `/admin`. 
 
 - **Who:** `public.platform_admins`. RLS on, no policies, privileges revoked from `anon`/`authenticated`: only the service role can read or write it.
 - **Checks:** every `/admin` page and every admin Server Action reads `platform_admins` fresh (never cached) via `requirePlatformAdmin()` / `assertPlatformAdmin()` (`src/lib/platform/admin.ts`). Non-admins get a 404, so the area doesn't advertise itself.
-- **No RLS bypass for people:** admins never get broader database rights as themselves. After the check, server code uses the service role.
+- **In the workspace:** the database helpers (`my_org_ids`, `orgs_with_permission`, `user_has_permission`) grant platform admins access, so RLS stays on. In `/admin`, server code uses the service role after the check. Grant this role sparingly.
 - **Audit:** `public.platform_audit_log` records actor, action, target, summary and details (e.g. the suspension reason). A trigger blocks updates and deletes for everyone, including the service role.
 - **Guardrails:** the last organization owner can't be demoted or removed; there is always at least one platform admin; an admin can't block themselves or another admin.
 

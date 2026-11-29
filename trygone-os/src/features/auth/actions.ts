@@ -1,9 +1,10 @@
 "use server";
 
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { publicEnv } from "@/lib/env";
+import { emailPasswordReset, emailSignInCode } from "@/lib/auth/account-emails";
 import { safeNext } from "./safe-next";
 
 export type AuthFormState = {
@@ -45,16 +46,8 @@ export async function sendSignInCode(_: AuthFormState, formData: FormData): Prom
   const parsed = email.safeParse(formData.get("email"));
   if (!parsed.success) return { step: "email", fieldErrors: { email: ["Enter a valid email address"] } };
 
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithOtp({
-    email: parsed.data,
-    options: { shouldCreateUser: false },
-  });
-  // Don't reveal whether an account exists. Rate limits are the exception:
-  // the user needs to know to wait.
-  if (error?.status === 429) {
-    return { step: "email", email: parsed.data, error: "Too many requests. Wait a minute and try again." };
-  }
+  // Sent after the response, so timing doesn't reveal whether an account exists.
+  after(() => emailSignInCode(parsed.data));
   return {
     step: "code",
     email: parsed.data,
@@ -79,64 +72,13 @@ export async function verifySignInCode(_: AuthFormState, formData: FormData): Pr
 }
 
 // ---------------------------------------------------------------------------
-// Sign-up
-// ---------------------------------------------------------------------------
-export async function signUp(_: AuthFormState, formData: FormData): Promise<AuthFormState> {
-  const parsed = z
-    .object({
-      fullName: z.string().trim().min(2, "Enter your name").max(120),
-      email,
-      password,
-    })
-    .safeParse({
-      fullName: formData.get("fullName"),
-      email: formData.get("email"),
-      password: formData.get("password"),
-    });
-  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
-
-  const next = safeNext(formData.get("next"), "/onboarding");
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({
-    email: parsed.data.email,
-    password: parsed.data.password,
-    options: {
-      data: { full_name: parsed.data.fullName },
-      emailRedirectTo: `${publicEnv.appUrl}/auth/confirm?next=${encodeURIComponent(next)}`,
-    },
-  });
-
-  if (error) {
-    if (error.code === "weak_password") return { fieldErrors: { password: [error.message] } };
-    if (error.status === 429) return { error: "Too many sign-up attempts. Wait a minute and try again." };
-    return { error: "We couldn't create your account. Try again in a moment." };
-  }
-
-  // Email confirmation off (local testing): already signed in.
-  if (data.session) {
-    redirect(next);
-  }
-
-  // Same message whether or not the address was already registered.
-  return {
-    message: `We sent a confirmation link to ${parsed.data.email}. Open it to finish creating your account.`,
-    email: parsed.data.email,
-  };
-}
-
-// ---------------------------------------------------------------------------
 // Password reset
 // ---------------------------------------------------------------------------
 export async function requestPasswordReset(_: AuthFormState, formData: FormData): Promise<AuthFormState> {
   const parsed = email.safeParse(formData.get("email"));
   if (!parsed.success) return { fieldErrors: { email: ["Enter a valid email address"] } };
 
-  const supabase = await createClient();
-  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, {
-    redirectTo: `${publicEnv.appUrl}/auth/confirm?next=/account/reset-password`,
-  });
-  if (error?.status === 429) return { error: "Too many requests. Wait a minute and try again." };
-
+  after(() => emailPasswordReset(parsed.data));
   return { message: `If ${parsed.data} has an account, we sent it a link to reset the password.` };
 }
 

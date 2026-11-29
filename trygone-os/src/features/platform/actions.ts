@@ -7,6 +7,7 @@ import { assertPlatformAdmin, logPlatformAction, PlatformAdminError, type Platfo
 import { tags } from "@/lib/data/tags";
 import { serverEnv } from "@/lib/env.server";
 import { publicEnv } from "@/lib/env";
+import { emailPasswordReset } from "@/lib/auth/account-emails";
 
 // Platform admin mutations. Each one: validate input → fresh admin check →
 // service-role write → audit log → expire affected caches.
@@ -135,7 +136,9 @@ export async function addOrganizationMember(input: { orgId: string; email: strin
       db.from("profiles").select("id").eq("email", email).maybeSingle(),
       db.from("roles").select("id, name").eq("organization_id", orgId).eq("key", roleKey).maybeSingle(),
     ]);
-    if (!profile) return { ok: false, error: `No account uses ${email}. Ask them to sign up first.` };
+    if (!profile) {
+      return { ok: false, error: `No account uses ${email} yet. Open the workspace and invite them from People.` };
+    }
     if (!role) return { ok: false, error: "That role doesn't exist in this organization." };
 
     const { data: membership, error } = await db
@@ -295,10 +298,9 @@ export async function sendPasswordReset(input: { userId: string }) {
   return run(async (admin) => {
     const { userId } = z.object({ userId: uuid }).parse(input);
     const email = await userEmail(userId);
-    const { error } = await createAdminClient().auth.resetPasswordForEmail(email, {
-      redirectTo: `${publicEnv.appUrl}/auth/confirm?next=/account/reset-password`,
-    });
-    if (error) throw new Error(error.message);
+    if (!(await emailPasswordReset(email))) {
+      return { ok: false, error: "The email wasn't sent. Check the email logs, or wait a few minutes." };
+    }
     await logPlatformAction(admin, { action: "user.password_reset", targetType: "user", targetId: userId, summary: `Sent a password reset to ${email}` });
     return { ok: true, message: `Password reset email sent to ${email}.` };
   });
@@ -333,5 +335,15 @@ export async function dispatchEmailsNow() {
     if (!res.ok) return { ok: false, error: `Dispatcher returned ${res.status}.` };
     await logPlatformAction(admin, { action: "email.dispatch", targetType: "email", summary: `Ran the email dispatcher`, details: body });
     return { ok: true, message: `Claimed ${body.claimed ?? 0}, sent ${body.sent ?? 0}, retrying ${body.retried ?? 0}, failed ${body.failed ?? 0}.` };
+  });
+}
+
+export async function clearErrorLog() {
+  return run(async (admin) => {
+    const { data, error } = await createAdminClient().from("app_errors").delete().not("id", "is", null).select("id");
+    if (error) throw new Error(error.message);
+    const n = data?.length ?? 0;
+    await logPlatformAction(admin, { action: "system.clear_errors", targetType: "system", summary: `Cleared ${n} recorded errors` });
+    return { ok: true, message: `${n} error${n === 1 ? "" : "s"} cleared.` };
   });
 }

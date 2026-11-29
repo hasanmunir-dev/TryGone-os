@@ -6,6 +6,8 @@ export type ShellOrg = {
   roleKeys: string[];
   permissions: string[];
   isOwner: boolean;
+  isExternal: boolean;
+  isSuperAdmin: boolean;
 };
 
 export type ShellUser = {

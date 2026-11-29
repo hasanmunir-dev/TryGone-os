@@ -4,9 +4,12 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { can, type Permission } from "@/lib/permissions/keys";
 import {
+  cachedIsSuperAdmin,
   cachedMemberships,
   cachedPermissionKeys,
   cachedProfile,
+  queryActiveOrganization,
+  queryIsSuperAdmin,
   queryMemberships,
   type MembershipRow,
 } from "@/lib/data/loaders";
@@ -36,10 +39,15 @@ export type MyOrganization = {
   name: string;
   slug: string;
   logoPath: string | null;
-  membershipId: string;
+  /** null when a super admin works in an organization they don't belong to. */
+  membershipId: string | null;
   roleKeys: string[];
   permissions: string[];
+  /** Owner, or super admin. */
   isOwner: boolean;
+  /** Client: sees only the projects they were added to. */
+  isExternal: boolean;
+  isSuperAdmin: boolean;
 };
 
 /** Verified user id from the session cookie, or null. No database call. */
@@ -77,47 +85,82 @@ export async function getCurrentUser(): Promise<CurrentUser> {
   return user;
 }
 
-async function toOrganizations(rows: MembershipRow[]): Promise<MyOrganization[]> {
-  const allKeys = rows.some((r) => r.grantsAll) ? await cachedPermissionKeys() : [];
-  return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    slug: r.slug,
-    logoPath: r.logoPath,
-    membershipId: r.membershipId,
-    roleKeys: r.roleKeys,
-    permissions: r.grantsAll ? allKeys : r.rolePermissions,
-    isOwner: r.grantsAll,
-  }));
+async function toOrganizations(rows: MembershipRow[], superAdmin: boolean): Promise<MyOrganization[]> {
+  const allKeys = superAdmin || rows.some((r) => r.grantsAll) ? await cachedPermissionKeys() : [];
+  return rows.map((r) => {
+    const everything = superAdmin || r.grantsAll;
+    return {
+      id: r.id,
+      name: r.name,
+      slug: r.slug,
+      logoPath: r.logoPath,
+      membershipId: r.membershipId,
+      roleKeys: r.roleKeys,
+      permissions: everything ? allKeys : r.rolePermissions,
+      isOwner: everything,
+      isExternal: !superAdmin && r.isExternal,
+      isSuperAdmin: superAdmin,
+    };
+  });
+}
+
+/** The organization as seen by a super admin who is not a member of it. */
+async function asSuperAdmin(userId: string, slug: string): Promise<MyOrganization | null> {
+  if (!(await queryIsSuperAdmin(userId))) return null;
+  const org = await queryActiveOrganization(slug);
+  if (!org) return null;
+  return {
+    id: org.id,
+    name: org.name,
+    slug: org.slug,
+    logoPath: org.logo_path,
+    membershipId: null,
+    roleKeys: [],
+    permissions: await cachedPermissionKeys(),
+    isOwner: true,
+    isExternal: false,
+    isSuperAdmin: true,
+  };
 }
 
 /** Organizations the user is an active member of, with effective permissions (server-cached). */
 export const getMyOrganizations = cache(async (): Promise<MyOrganization[]> => {
   const session = await getUserId();
   if (!session) return [];
-  return toOrganizations(await cachedMemberships(session.id));
+  const [rows, superAdmin] = await Promise.all([cachedMemberships(session.id), cachedIsSuperAdmin(session.id)]);
+  return toOrganizations(rows, superAdmin);
 });
 
 /** Same, read straight from the database. For authorization decisions in Server Actions. */
 const getMyOrganizationsFresh = cache(async (): Promise<MyOrganization[]> => {
   const session = await getUserId();
   if (!session) return [];
-  return toOrganizations(await queryMemberships(session.id));
+  const [rows, superAdmin] = await Promise.all([queryMemberships(session.id), queryIsSuperAdmin(session.id)]);
+  return toOrganizations(rows, superAdmin);
 });
 
 /**
  * Resolve an org slug for the current user, or 404 (also for orgs they
  * don't belong to). If the cached list doesn't have it (just joined or just
- * created elsewhere), checks the database once before giving up.
+ * created elsewhere), checks the database once before giving up. Super
+ * admins can open any active organization.
  */
 export const getOrganization = cache(async (slug: string): Promise<MyOrganization> => {
-  await getCurrentUser();
+  const user = await getCurrentUser();
   const cached = (await getMyOrganizations()).find((o) => o.slug === slug);
   if (cached) return cached;
-  const fresh = (await getMyOrganizationsFresh()).find((o) => o.slug === slug);
+  const fresh =
+    (await getMyOrganizationsFresh()).find((o) => o.slug === slug) ?? (await asSuperAdmin(user.id, slug));
   if (!fresh) notFound();
   return fresh;
 });
+
+/** For pages about the organization itself: clients get a 404. */
+export async function getInternalOrganization(slug: string): Promise<MyOrganization> {
+  const org = await getOrganization(slug);
+  if (org.isExternal) notFound();
+  return org;
+}
 
 export class PermissionError extends Error {
   constructor(public readonly permission: Permission | "membership") {
@@ -134,7 +177,7 @@ export class PermissionError extends Error {
 export async function requirePermission(slug: string, permission: Permission | null): Promise<MyOrganization> {
   const user = await getUserId();
   if (!user) redirect("/login");
-  const org = (await getMyOrganizationsFresh()).find((o) => o.slug === slug);
+  const org = (await getMyOrganizationsFresh()).find((o) => o.slug === slug) ?? (await asSuperAdmin(user.id, slug));
   if (!org) throw new PermissionError("membership");
   if (permission && !can(org, permission)) throw new PermissionError(permission);
   return org;

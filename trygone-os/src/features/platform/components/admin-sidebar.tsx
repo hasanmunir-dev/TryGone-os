@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeftIcon, BuildingIcon, LayoutDashboardIcon, MailIcon, ScrollTextIcon, ShieldIcon, UsersIcon } from "lucide-react";
+import { ArrowLeftIcon, BugIcon, BuildingIcon, LayoutDashboardIcon, MailIcon, ScrollTextIcon, ShieldIcon, UsersIcon } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -22,6 +22,7 @@ const NAV = [
   { href: "/admin/organizations", label: "Organizations", icon: BuildingIcon },
   { href: "/admin/users", label: "Users", icon: UsersIcon },
   { href: "/admin/email", label: "Email", icon: MailIcon },
+  { href: "/admin/errors", label: "Errors", icon: BugIcon },
   { href: "/admin/audit", label: "Audit log", icon: ScrollTextIcon },
 ];
 

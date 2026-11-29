@@ -1,17 +1,17 @@
 import "server-only";
 import { cache } from "react";
 import { notFound } from "next/navigation";
-import { cacheLife, cacheTag } from "next/cache";
 import type { Json } from "@/types/database.types";
 import { getUserId } from "@/lib/auth/dal";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { tags } from "@/lib/data/tags";
+import { cachedIsSuperAdmin } from "@/lib/data/loaders";
 
-// Platform administration (TryGone staff). Platform admins never bypass RLS
-// as themselves: every admin page and action calls requirePlatformAdmin() /
-// assertPlatformAdmin(), which read public.platform_admins FRESH (never from
-// a cache), and only then use the service-role client. Every change is
-// written to public.platform_audit_log (append-only).
+// Platform administration (TryGone staff, the "super admin" role). Inside an
+// organization workspace the database grants them full access. In /admin,
+// every page and action calls requirePlatformAdmin() / assertPlatformAdmin(),
+// which read public.platform_admins FRESH (never from a cache), and only then
+// use the service-role client. Every /admin change is written to
+// public.platform_audit_log (append-only).
 
 export type PlatformAdmin = { id: string; email: string };
 
@@ -53,12 +53,8 @@ export async function assertPlatformAdmin(): Promise<PlatformAdmin> {
 }
 
 /** Cached flag used ONLY to decide whether to show the "Platform admin" link. */
-export async function showPlatformAdminLink(userId: string): Promise<boolean> {
-  "use cache: remote";
-  cacheTag(tags.platformAdmins);
-  cacheLife({ stale: 300, revalidate: 60, expire: 3600 });
-  const { data } = await createAdminClient().from("platform_admins").select("user_id").eq("user_id", userId).maybeSingle();
-  return Boolean(data);
+export function showPlatformAdminLink(userId: string): Promise<boolean> {
+  return cachedIsSuperAdmin(userId);
 }
 
 export type PlatformAction = {

@@ -1,0 +1,163 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { PageHeader } from "@/components/shell/page-header";
+import { InviteForm } from "@/features/members/components/invite-form";
+import { InvitationActions, MemberRoleSelect, RemoveMemberButton } from "@/features/members/components/member-controls";
+import { getManagedProjects, getMembers, getPendingInvitations, getRoleOptions } from "@/features/members/queries";
+import { getCurrentUser, getInternalOrganization } from "@/lib/auth/dal";
+import { formatDate } from "@/lib/format";
+import { can } from "@/lib/permissions/keys";
+
+export const metadata: Metadata = { title: "People" };
+
+export default function PeoplePage({ params, searchParams }: PageProps<"/o/[orgSlug]/people">) {
+  return (
+    <div className="mx-auto max-w-5xl">
+      <PageHeader title="People" description="Invite people, set their roles and manage access." />
+      <Suspense fallback={<Skeleton className="h-128 w-full" />}>
+        <People params={params} searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function People({ params, searchParams }: PageProps<"/o/[orgSlug]/people">) {
+  const [{ orgSlug }, query] = await Promise.all([params, searchParams]);
+  const [org, user] = await Promise.all([getInternalOrganization(orgSlug), getCurrentUser()]);
+  const canInvite = can(org, "members.invite");
+  const [roles, members, invitations, projects] = await Promise.all([
+    getRoleOptions(org),
+    getMembers(org.id),
+    canInvite ? getPendingInvitations(org.id) : [],
+    canInvite ? getManagedProjects(org) : [],
+  ]);
+  const roleName = new Map(roles.map((r) => [r.id, r.name]));
+  const asText = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
+
+  return (
+    <div className="space-y-6">
+      {canInvite ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-serif text-xl font-normal">Invite people</CardTitle>
+            <CardDescription>They get a single-use link by email. You can also copy it and share it yourself.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <InviteForm
+              orgSlug={org.slug}
+              roles={roles}
+              projects={projects}
+              defaultRoleKey={asText(query.role)}
+              defaultProjectId={asText(query.project)}
+            />
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {invitations.length ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-serif text-xl font-normal">Pending invitations</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto rounded-lg border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Role</TableHead>
+                    <TableHead>Expires</TableHead>
+                    <TableHead />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {invitations.map((i) => (
+                    <TableRow key={i.id}>
+                      <TableCell className="font-medium">{i.email}</TableCell>
+                      <TableCell>{i.roleIds.map((id) => roleName.get(id)).join(", ")}</TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {i.expired ? <Badge variant="destructive">Expired</Badge> : formatDate(i.expiresAt)}
+                      </TableCell>
+                      <TableCell className="min-w-64 text-right">
+                        <InvitationActions orgSlug={org.slug} invitationId={i.id} email={i.email} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="font-serif text-xl font-normal">Members</CardTitle>
+          <CardDescription>
+            {members.length} {members.length === 1 ? "person" : "people"}. The last owner can&apos;t be demoted or removed.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto rounded-lg border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Person</TableHead>
+                  <TableHead>Role</TableHead>
+                  <TableHead>Joined</TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {members.map((m) => (
+                  <TableRow key={m.membershipId}>
+                    <TableCell>
+                      <div className="font-medium">
+                        {m.name ?? m.email}
+                        {m.userId === user.id ? <span className="text-muted-foreground"> (you)</span> : null}
+                        {m.status !== "active" ? (
+                          <Badge variant="outline" className="ml-2 capitalize">
+                            {m.status}
+                          </Badge>
+                        ) : null}
+                      </div>
+                      {m.name ? <div className="text-xs text-muted-foreground">{m.email}</div> : null}
+                    </TableCell>
+                    <TableCell>
+                      {can(org, "roles.assign") && m.status === "active" && m.userId !== user.id ? (
+                        <MemberRoleSelect
+                          orgSlug={org.slug}
+                          membershipId={m.membershipId}
+                          current={m.roleIds[0] ?? ""}
+                          roles={roles}
+                          label={m.email}
+                        />
+                      ) : (
+                        <span className="text-sm">{m.roleIds.map((id) => roleName.get(id)).join(", ") || "—"}</span>
+                      )}
+                      {m.roleIds.length > 1 ? (
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          Also: {m.roleIds.slice(1).map((id) => roleName.get(id)).join(", ")}
+                        </div>
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(m.joinedAt)}</TableCell>
+                    <TableCell className="text-right">
+                      {can(org, "members.manage") && m.userId !== user.id ? (
+                        <RemoveMemberButton orgSlug={org.slug} membershipId={m.membershipId} email={m.email} />
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

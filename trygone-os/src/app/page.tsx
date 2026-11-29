@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getMyOrganizations, getOptionalUser } from "@/lib/auth/dal";
+import { showPlatformAdminLink } from "@/lib/platform/admin";
 import { LeafMark } from "@/components/brand/logo";
 
 // app.trygone.com/ → the user's workspace, onboarding, or sign-in.
@@ -11,7 +12,7 @@ async function Route() {
   if (!user) redirect("/login");
 
   const orgs = await getMyOrganizations();
-  if (orgs.length === 0) redirect("/onboarding");
+  if (orgs.length === 0) redirect((await showPlatformAdminLink(user.id)) ? "/admin" : "/onboarding");
   redirect(`/o/${orgs[0].slug}`);
   return null;
 }

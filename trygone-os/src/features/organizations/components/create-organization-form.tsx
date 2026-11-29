@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, useSyncExternalStore } from "react";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { FormStatus, toFieldErrors } from "@/components/forms/form-status";
@@ -8,14 +8,19 @@ import { SubmitButton } from "@/components/forms/submit-button";
 import { createOrganization, type CreateOrganizationState } from "../actions";
 import { slugify } from "../slug";
 
+const noopSubscribe = () => () => {};
+const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 export function CreateOrganizationForm({ askName, appHost }: { askName: boolean; appHost: string }) {
   const [state, action] = useActionState<CreateOrganizationState, FormData>(createOrganization, {});
   const [name, setName] = useState(state.values?.name ?? "");
   const [slug, setSlug] = useState(state.values?.slug ?? "");
   const [slugEdited, setSlugEdited] = useState(false);
+  const timeZone = useSyncExternalStore(noopSubscribe, browserTimeZone, () => "UTC");
 
   return (
     <form action={action} noValidate>
+      <input type="hidden" name="timezone" value={timeZone} />
       <FieldGroup>
         <FormStatus error={state.error} />
         {askName ? (

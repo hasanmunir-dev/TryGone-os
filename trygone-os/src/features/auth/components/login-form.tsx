@@ -6,7 +6,6 @@ import { useSearchParams } from "next/navigation";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Button } from "@/components/ui/button";
 import { FormStatus, toFieldErrors } from "@/components/forms/form-status";
 import { SubmitButton } from "@/components/forms/submit-button";
@@ -104,13 +103,16 @@ function CodeForm({ next, onReset }: { next: string; onReset: () => void }) {
         <FormStatus error={verifyState.error} message={verifyState.error ? undefined : sendState.message} />
         <Field data-invalid={Boolean(verifyState.fieldErrors?.token)}>
           <FieldLabel htmlFor="otp">Code sent to {email}</FieldLabel>
-          <InputOTP id="otp" maxLength={6} value={code} onChange={setCode} autoComplete="one-time-code" autoFocus>
-            <InputOTPGroup>
-              {Array.from({ length: 6 }, (_, i) => (
-                <InputOTPSlot key={i} index={i} />
-              ))}
-            </InputOTPGroup>
-          </InputOTP>
+          <Input
+            id="otp"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            autoFocus
+            maxLength={10}
+            className="font-mono tracking-[0.3em]"
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+          />
           <FieldError errors={toFieldErrors(verifyState.fieldErrors?.token)} />
         </Field>
         <SubmitButton size="lg" className="w-full" disabled={code.length < 6} pendingLabel="Checking…">

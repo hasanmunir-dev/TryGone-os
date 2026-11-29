@@ -33,6 +33,7 @@ Two Supabase projects keep preview data and migrations away from production. Pre
 | `EMAIL_FROM_NOTIFICATIONS` | server | `TryGone <notifications@notify.trygone.com>` |
 | `EMAIL_FROM_FINANCE` | server | `TryGone Finance <finance@notify.trygone.com>` |
 | `EMAIL_REPLY_TO` | server | `info@trygone.com` |
+| `RESEND_INVITATION_TEMPLATE_ID` | server | optional; published Resend template built from `resend-templates/organization-invitation.html` |
 | `INTERNAL_API_SECRET` | **server** | equals Vault secret `internal_api_secret`; authenticates pg_net → `/api/internal/*` |
 | `HEAVY_BACKEND_URL` | server | |
 | `HEAVY_BACKEND_SECRET` | **server** | HMAC key for Next.js ↔ FastAPI calls |
@@ -100,3 +101,13 @@ Rules:
 - One container image, two processes: `uvicorn app.main:app` (small internal API, health checks, synchronous signed requests) and `python -m app.workers.queue` (pgmq consumer loop: `pgmq.read('heavy_jobs', vt => 300, qty => 5)`, process, `pgmq.delete`).
 - Scale workers horizontally; pgmq visibility timeouts guarantee each job is processed by one worker at a time and retried if a worker dies.
 - Separate deploy pipeline (own repo directory, own CI job, own secrets). It shares only the database and storage with the web app.
+
+## 9. Before the first real users
+
+1. Create a **second Supabase project** for testing. Apply all migrations there and use it for local work, previews and the browser tests.
+2. Deploy to Vercel (root directory `trygone-os`). Set every variable from `.env.example`, with `NEXT_PUBLIC_APP_URL` set to the public address: invitation and reset links use it.
+3. In Supabase → Authentication → URL configuration, set the site URL to that address.
+4. Add the Vault secrets `app_url` and `internal_api_secret` so reminders are sent.
+5. In Resend, add a webhook to `/api/webhooks/resend` and set `RESEND_WEBHOOK_SECRET`.
+6. Turn on daily database backups in Supabase (a paid plan). `pnpm backup` is a manual export, not a replacement.
+7. Change the super admin password to a long, unique one.

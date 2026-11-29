@@ -20,6 +20,14 @@ Run on the **staging** project first, then production. Paste each file into Supa
 | 12 | `20261112001200_realtime.sql` | broadcast triggers, realtime channel policies |
 | 13 | `20261112001300_scheduling.sql` | reminders, email dispatch wake-up, pg_cron jobs |
 | 14 | `20261112001400_defaults_and_grants.sql` | org defaults, privilege hardening |
+| 15 | `20261113000100_platform_admin.sql` | platform admins, audit log, suspension |
+| 16 | `20261129000100_clients_superadmin_projects.sql` | Client role, super admin access, project role access, project discussions, invitations into projects. **Required by the current app code.** |
+| 17 | `20261129000200_hr_messages_teams_files.sql` | file access for clients, message and attachment rules, role editor functions, HR safeguards |
+| 18 | `20261129000300_admin_control_client_privacy.sql` | administrators get every permission, clients never see staff, schema check |
+| 19 | `20261129000400_repair_drift.sql` | restores items that differ in databases that ran earlier file versions |
+| 20 | `20261129000500_hardening.sql` | only super admins create organizations, internal comments, team chat, leave limits, error log |
+
+After applying, `node scripts/check-schema.mjs` compares the live database with these files (read-only).
 
 Before file 11, enable **Queues** (Integrations → Queues). Before file 13, enable **Cron** and **pg_net** (Database → Extensions / Integrations) and create the Vault secrets:
 
@@ -46,6 +54,11 @@ The suites run the migrations on PGlite (Postgres compiled to WASM) with a small
 pnpm add -D @electric-sql/pglite
 node supabase/tests/run.mjs supabase/migrations supabase/tests/rbac.test.sql
 node supabase/tests/run.mjs supabase/migrations supabase/tests/domains.test.sql
+node supabase/tests/run.mjs supabase/migrations supabase/tests/platform.test.sql
+node supabase/tests/run.mjs supabase/migrations supabase/tests/access.test.sql
+node supabase/tests/run.mjs supabase/migrations supabase/tests/features.test.sql
+node supabase/tests/run.mjs supabase/migrations supabase/tests/privacy.test.sql
+node supabase/tests/run.mjs supabase/migrations supabase/tests/hardening.test.sql
 ```
 
 Run each suite in its own process (each has its own fixtures). A block starting `-- TEST: name` runs in its own transaction; `-- EXPECT ERROR: text` makes the block pass only if it fails with that text.

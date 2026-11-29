@@ -1,14 +1,14 @@
 import {
-  BookOpenIcon,
   BriefcaseBusinessIcon,
+  Users2Icon,
   FolderKanbanIcon,
   LayoutDashboardIcon,
+  ListChecksIcon,
   MailIcon,
   MessagesSquareIcon,
   SettingsIcon,
   ShieldCheckIcon,
   UsersIcon,
-  WalletIcon,
   type LucideIcon,
 } from "lucide-react";
 import type { Permission } from "@/lib/permissions/keys";
@@ -20,30 +20,30 @@ export type NavItem = {
   icon: LucideIcon;
   /** Hidden unless the member holds this permission (UI gating only). */
   permission?: Permission;
-  /** Built in a later phase: shown disabled. */
-  soon?: boolean;
+  /** Also shown to clients. Everything else is for internal members only. */
+  client?: boolean;
 };
 
 export type NavSection = { label?: string; items: NavItem[] };
 
 export const NAV: NavSection[] = [
   {
-    items: [{ label: "Dashboard", href: "", icon: LayoutDashboardIcon }],
+    items: [{ label: "Dashboard", href: "", icon: LayoutDashboardIcon, client: true }],
   },
   {
     label: "Work",
     items: [
-      { label: "Projects", href: "/projects", icon: FolderKanbanIcon, soon: true },
-      { label: "Messages", href: "/messages", icon: MessagesSquareIcon, soon: true },
-      { label: "Academy", href: "/academy", icon: BookOpenIcon, soon: true },
+      { label: "Projects", href: "/projects", icon: FolderKanbanIcon, client: true },
+      { label: "My tasks", href: "/tasks", icon: ListChecksIcon, client: true },
+      { label: "Messages", href: "/messages", icon: MessagesSquareIcon, client: true },
     ],
   },
   {
     label: "Organization",
     items: [
-      { label: "People", href: "/people", icon: UsersIcon, soon: true },
-      { label: "HR", href: "/hr", icon: BriefcaseBusinessIcon, permission: "hr.view", soon: true },
-      { label: "Finance", href: "/finance", icon: WalletIcon, permission: "finance.view", soon: true },
+      { label: "People", href: "/people", icon: UsersIcon },
+      { label: "Teams", href: "/teams", icon: Users2Icon },
+      { label: "HR", href: "/hr", icon: BriefcaseBusinessIcon },
     ],
   },
   {
@@ -62,9 +62,17 @@ export const SEGMENT_LABELS: Record<string, string> = {
   roles: "Roles",
   email: "Email logs",
   projects: "Projects",
+  tasks: "Tasks",
+  list: "List",
+  discussion: "Discussion",
+  access: "People",
   messages: "Messages",
-  academy: "Academy",
   people: "People",
   hr: "HR",
-  finance: "Finance",
+  teams: "Teams",
+  leave: "Leave",
+  attendance: "Attendance",
+  employees: "Employees",
+  reviews: "Reviews",
+  sprints: "Sprints",
 };
