@@ -1,9 +1,11 @@
 import { Suspense, type ReactNode } from "react";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { RefreshButton } from "@/components/shell/refresh-button";
 import { NotificationsBell } from "@/components/shell/notifications-bell";
 import { LeafMark } from "@/components/brand/logo";
 import { getCurrentUser } from "@/lib/auth/dal";
@@ -31,9 +33,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
 async function AdminShell({ children }: { children: ReactNode }) {
   await requirePlatformAdmin();
-  const [user, pendingRequests] = await Promise.all([getCurrentUser(), countPendingRequests()]);
+  const [user, pendingRequests, cookieStore] = await Promise.all([getCurrentUser(), countPendingRequests(), cookies()]);
   return (
-    <SidebarProvider>
+    <SidebarProvider defaultWidth={Number(cookieStore.get("sidebar_width")?.value) || null}>
       <AdminSidebar user={{ name: user.displayName ?? user.fullName, email: user.email }} pendingRequests={pendingRequests} />
       <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/85 px-3 backdrop-blur sm:px-4">
@@ -44,6 +46,7 @@ async function AdminShell({ children }: { children: ReactNode }) {
             Changes here affect every organization. Every action is audited.
           </span>
           <span className="ml-auto flex items-center gap-2">
+            <RefreshButton />
             <NotificationsBell userId={user.id} />
           </span>
         </header>

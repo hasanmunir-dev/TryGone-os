@@ -264,3 +264,49 @@
     transition: none;
   }
 }
+
+/* While the sidebar's edge is being dragged, nothing lags behind the pointer. */
+[data-slot="sidebar-wrapper"][data-resizing] {
+  cursor: col-resize;
+  user-select: none;
+}
+[data-slot="sidebar-wrapper"][data-resizing] :is([data-slot="sidebar-gap"], [data-slot="sidebar-container"]) {
+  transition: none;
+}
+
+/* Scrollbars in the app's own colours, everywhere. */
+:root {
+  --scroll-thumb: color-mix(in oklab, var(--foreground) 22%, transparent);
+  --scroll-thumb-hover: color-mix(in oklab, var(--foreground) 42%, transparent);
+}
+.dark {
+  --scroll-thumb: color-mix(in oklab, var(--foreground) 24%, transparent);
+  --scroll-thumb-hover: color-mix(in oklab, var(--foreground) 46%, transparent);
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  min-height: 2.5rem;
+  min-width: 2.5rem;
+  border: 2px solid transparent; /* a gap around the thumb */
+  border-radius: 999px;
+  background-color: var(--scroll-thumb);
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--scroll-thumb-hover);
+}
+/* Firefox. (Chromium ignores the rules above if these are set, so only here.) */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-thumb) transparent;
+  }
+}

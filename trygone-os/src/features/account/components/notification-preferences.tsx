@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Dropdown } from "@/components/forms/dropdown";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
@@ -53,6 +54,7 @@ export function NotificationPreferences({
   const [digest, setDigest] = useState(initialDigest);
   const [paused, setPaused] = useState(initialPaused);
   const [, startTransition] = useTransition();
+  const router = useRouter();
 
   const get = (c: Category): Pref => prefs[c] ?? { in_app: true, email: true };
 
@@ -67,7 +69,9 @@ export function NotificationPreferences({
       if (error) {
         setPrefs(previous);
         toast.error("Couldn't save that change");
+        return;
       }
+      router.refresh(); // so the cached page doesn't show the old value later
     });
   }
 
@@ -90,7 +94,9 @@ export function NotificationPreferences({
         setDigest(prev.digest);
         setPaused(prev.paused);
         toast.error("Couldn't save that change");
+        return;
       }
+      router.refresh();
     });
   }
 

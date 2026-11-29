@@ -31,6 +31,13 @@ const SIDEBAR_WIDTH = "16rem"
 const SIDEBAR_WIDTH_MOBILE = "18rem"
 const SIDEBAR_WIDTH_ICON = "3rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
+// Dragging the edge: any width in this range; narrower than that collapses it.
+const SIDEBAR_WIDTH_COOKIE_NAME = "sidebar_width"
+const SIDEBAR_MIN_WIDTH = 176
+const SIDEBAR_COLLAPSE_BELOW = 128
+const SIDEBAR_MAX_SHARE = 0.6 // of the window
+const clampWidth = (px: number) =>
+  Math.round(Math.min(Math.max(px, SIDEBAR_MIN_WIDTH), window.innerWidth * SIDEBAR_MAX_SHARE))
 
 type SidebarContextProps = {
   state: "expanded" | "collapsed"
@@ -40,6 +47,9 @@ type SidebarContextProps = {
   setOpenMobile: (open: boolean) => void
   isMobile: boolean
   toggleSidebar: () => void
+  /** The width the person chose, in pixels, or null for the default. */
+  width: number | null
+  setWidth: (width: number | null) => void
 }
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null)
@@ -55,6 +65,7 @@ function useSidebar() {
 
 function SidebarProvider({
   defaultOpen = true,
+  defaultWidth = null,
   open: openProp,
   onOpenChange: setOpenProp,
   className,
@@ -63,11 +74,19 @@ function SidebarProvider({
   ...props
 }: React.ComponentProps<"div"> & {
   defaultOpen?: boolean
+  /** From the sidebar_width cookie. */
+  defaultWidth?: number | null
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
   const isMobile = useIsMobile()
   const [openMobile, setOpenMobile] = React.useState(false)
+
+  const [width, _setWidth] = React.useState<number | null>(defaultWidth)
+  const setWidth = React.useCallback((value: number | null) => {
+    _setWidth(value)
+    document.cookie = `${SIDEBAR_WIDTH_COOKIE_NAME}=${value ?? ""}; path=/; max-age=${value ? 31536000 : 0}`
+  }, [])
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
@@ -122,8 +141,10 @@ function SidebarProvider({
       openMobile,
       setOpenMobile,
       toggleSidebar,
+      width,
+      setWidth,
     }),
-    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
+    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar, width, setWidth]
   )
 
   return (
@@ -132,7 +153,7 @@ function SidebarProvider({
         data-slot="sidebar-wrapper"
         style={
           {
-            "--sidebar-width": SIDEBAR_WIDTH,
+            "--sidebar-width": width ? `${width}px` : SIDEBAR_WIDTH,
             "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
             ...style,
           } as React.CSSProperties
@@ -277,21 +298,81 @@ function SidebarTrigger({
   )
 }
 
+/**
+ * The sidebar's edge. Drag it to any width (all the way in collapses it), click
+ * it to collapse or expand, double-click for the default width, or focus it and
+ * use the arrow keys.
+ */
 function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
-  const { toggleSidebar } = useSidebar()
+  const { toggleSidebar, setOpen, open, width, setWidth } = useSidebar()
+  const dragged = React.useRef(false)
+
+  function startDrag(event: React.PointerEvent<HTMLButtonElement>) {
+    if (event.button !== 0) return
+    event.preventDefault() // no text selection or native drag, which would cancel ours
+    const rail = event.currentTarget
+    const wrapper = rail.closest<HTMLElement>('[data-slot="sidebar-wrapper"]')
+    if (!wrapper) return
+    const startX = event.clientX
+    let next: number | null = null
+    let isOpen = open
+    dragged.current = false
+    rail.setPointerCapture(event.pointerId)
+
+    const move = (e: PointerEvent) => {
+      if (!dragged.current && Math.abs(e.clientX - startX) < 4) return
+      dragged.current = true
+      wrapper.dataset.resizing = "true"
+      const x = e.clientX
+      const shouldOpen = x >= SIDEBAR_COLLAPSE_BELOW
+      if (shouldOpen !== isOpen) {
+        isOpen = shouldOpen
+        setOpen(shouldOpen)
+      }
+      if (shouldOpen) {
+        next = clampWidth(x)
+        // Straight to the style while dragging, so it keeps up with the pointer.
+        wrapper.style.setProperty("--sidebar-width", `${next}px`)
+      }
+    }
+    const stop = () => {
+      rail.removeEventListener("pointermove", move)
+      rail.removeEventListener("pointerup", stop)
+      rail.removeEventListener("pointercancel", stop)
+      delete wrapper.dataset.resizing
+      if (next !== null) setWidth(next)
+    }
+    rail.addEventListener("pointermove", move)
+    rail.addEventListener("pointerup", stop)
+    rail.addEventListener("pointercancel", stop)
+  }
 
   return (
     <button
       data-sidebar="rail"
       data-slot="sidebar-rail"
-      aria-label="Toggle Sidebar"
-      tabIndex={-1}
-      onClick={toggleSidebar}
-      title="Toggle Sidebar"
+      aria-label="Resize sidebar"
+      title="Drag to resize, click to collapse"
+      onPointerDown={startDrag}
+      onClick={(event) => {
+        // The click that ends a drag is not a toggle.
+        if (event.detail > 1 || dragged.current) return
+        toggleSidebar()
+      }}
+      onDoubleClick={() => {
+        setOpen(true)
+        setWidth(null)
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return
+        event.preventDefault()
+        const sidebar = event.currentTarget.closest('[data-slot="sidebar-container"]')
+        const now = width ?? sidebar?.getBoundingClientRect().width ?? 256
+        setOpen(true)
+        setWidth(clampWidth(now + (event.key === "ArrowRight" ? 24 : -24)))
+      }}
       className={cn(
-        "absolute inset-y-0 z-20 hidden w-4 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:start-1/2 after:w-[2px] hover:after:bg-sidebar-border sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2",
-        "in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize",
-        "[[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize",
+        "absolute inset-y-0 z-30 hidden w-4 cursor-col-resize touch-none transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:start-1/2 after:w-[2px] hover:after:bg-sidebar-border focus-visible:after:bg-ring sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2",
         "group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full hover:group-data-[collapsible=offcanvas]:bg-sidebar",
         "[[data-side=left][data-collapsible=offcanvas]_&]:-right-2",
         "[[data-side=right][data-collapsible=offcanvas]_&]:-left-2",

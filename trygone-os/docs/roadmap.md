@@ -42,6 +42,10 @@ Then (`20261129000600`): public pages, access requests with approval, one organi
 
 Then (`20261129000700`): channel and group creators own what they create.
 
+Then (`20261129000800`): one organization per account, organization logos, live progress for clients. In the app: role dashboards, drag-and-drop board, chat layout with live sidebar, desktop notifications, Refresh button, resizable sidebar, custom scrollbars.
+
+Desktop notifications need an open tab. Reaching a closed browser needs Web Push (a service worker and server keys).
+
 Not built: onboarding emails, milestones, task dependencies, time tracking, calendar, message threads and reactions. Academy, finance and phases 7–8 are untouched.
 
 ## Phase 2: Organization and people

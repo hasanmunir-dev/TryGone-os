@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AppSidebar } from "@/components/shell/app-sidebar";
 import { Breadcrumbs } from "@/components/shell/breadcrumbs";
 import { NotificationsBell } from "@/components/shell/notifications-bell";
+import { RefreshButton } from "@/components/shell/refresh-button";
 import { SearchButton } from "@/components/shell/search-button";
 import { LeafMark } from "@/components/brand/logo";
 import { getCurrentUser, getMyOrganizations, getOrganization } from "@/lib/auth/dal";
@@ -45,9 +46,10 @@ async function OrganizationShell({ params, children }: { params: Promise<{ orgSl
     isSuperAdmin: o.isSuperAdmin,
   });
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
+  const defaultWidth = Number(cookieStore.get("sidebar_width")?.value) || null;
 
   return (
-    <SidebarProvider defaultOpen={defaultOpen}>
+    <SidebarProvider defaultOpen={defaultOpen} defaultWidth={defaultWidth}>
       <AppSidebar
         org={toShell(current)}
         orgs={(orgs.some((o) => o.id === current.id) ? orgs : [...orgs, current]).map(toShell)}
@@ -62,6 +64,7 @@ async function OrganizationShell({ params, children }: { params: Promise<{ orgSl
             <Breadcrumbs orgSlug={current.slug} orgName={current.name} />
           </div>
           <SearchButton orgSlug={current.slug} />
+          <RefreshButton orgSlug={current.slug} />
           <NotificationsBell userId={user.id} organizationId={current.id} />
         </header>
         <div className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</div>

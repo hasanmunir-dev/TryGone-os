@@ -24,7 +24,8 @@ export function useOptimisticAction<T>(saved: T) {
       } catch {
         toast.error("Couldn't reach the server. Check your connection and try again.");
       }
-      router.refresh();
+      // Still a transition: the new value stays until fresh data has arrived.
+      startTransition(() => router.refresh());
     });
   }
 
