@@ -32,7 +32,7 @@ async function ProjectHeader({ params }: { params: Promise<{ orgSlug: string; pr
         {project.status !== "active" ? <Badge variant="outline">{PROJECT_STATUSES[project.status]}</Badge> : null}
       </div>
       <ProjectTabs base={`/o/${org.slug}/projects/${project.key}`} canManage={canManage} isClient={org.isExternal} />
-      <LiveRefresh projectId={project.id} />
+      <LiveRefresh projectId={project.id} isClient={org.isExternal} />
     </div>
   );
 }

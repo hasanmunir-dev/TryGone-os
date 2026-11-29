@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Board } from "@/features/projects/components/board";
 import { NewTaskDialog } from "@/features/projects/components/new-task-dialog";
-import { ProjectProgress } from "@/features/projects/components/project-progress";
 import {
   getLabels,
   getProject,
@@ -37,33 +36,32 @@ async function ProjectBoard({ params }: { params: PageProps<"/o/[orgSlug]/projec
   const defaultStatus = statuses.find((s) => s.category === "unstarted") ?? statuses[0];
 
   return (
-    <div className="space-y-4">
-      <ProjectProgress statuses={statuses} tasks={tasks.filter((t) => !t.parent_id)} />
-      {canWrite && defaultStatus ? (
-        <div className="flex justify-end">
-          <NewTaskDialog
-            projectId={project.id}
-            organizationId={project.organization_id}
-            statuses={statuses}
-            defaultStatusId={defaultStatus.id}
-            people={people}
-            canAssign={!org.isExternal}
-          />
-        </div>
-      ) : null}
-      <Board
-        base={`/o/${org.slug}/projects/${project.key}`}
-        projectKey={project.key}
-        projectId={project.id}
-        organizationId={project.organization_id}
-        statuses={statuses}
-        tasks={tasks}
-        people={people}
-        canWrite={canWrite}
-        showPeople={!org.isExternal}
-        labels={labels}
-        sprints={sprints}
-      />
-    </div>
+    <Board
+      base={`/o/${org.slug}/projects/${project.key}`}
+      projectKey={project.key}
+      projectId={project.id}
+      organizationId={project.organization_id}
+      statuses={statuses}
+      tasks={tasks}
+      people={people}
+      canWrite={canWrite}
+      showPeople={!org.isExternal}
+      labels={labels}
+      sprints={sprints}
+      toolbar={
+        canWrite && defaultStatus ? (
+          <div className="flex justify-end">
+            <NewTaskDialog
+              projectId={project.id}
+              organizationId={project.organization_id}
+              statuses={statuses}
+              defaultStatusId={defaultStatus.id}
+              people={people}
+              canAssign={!org.isExternal}
+            />
+          </div>
+        ) : null
+      }
+    />
   );
 }

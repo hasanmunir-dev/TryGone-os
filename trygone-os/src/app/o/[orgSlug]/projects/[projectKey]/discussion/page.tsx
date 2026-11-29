@@ -44,7 +44,8 @@ async function Thread({ params, searchParams }: Props) {
   ];
 
   return (
-    <div className="mx-auto max-w-3xl space-y-3">
+    // Fills what is left of the screen below the project header.
+    <div className="mx-auto flex h-[calc(100dvh-15rem)] min-h-96 max-w-3xl flex-col gap-3">
       {org.isExternal ? null : (
         <>
           <nav aria-label="Discussion" className="flex gap-2">
@@ -75,6 +76,7 @@ async function Thread({ params, searchParams }: Props) {
         people={people}
         staffLabel={org.isExternal ? `${org.name} team` : undefined}
         canPost
+        className="flex-1"
         placeholder={internal ? "Message the team" : "Message everyone, including clients"}
       />
     </div>

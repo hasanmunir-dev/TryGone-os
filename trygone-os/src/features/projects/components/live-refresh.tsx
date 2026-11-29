@@ -1,47 +1,37 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { useTopics } from "@/lib/realtime/topics";
 
 /**
- * Re-renders the server data when someone else changes the project: instantly
- * through the private Realtime topic project:{id}, with a slow poll as a
- * fallback.
+ * Re-renders the server data when someone else changes the project: through the
+ * private Realtime topic, with a slow poll as a fallback. Clients listen to the
+ * progress topic, which carries no names.
  */
-export function LiveRefresh({ projectId }: { projectId: string }) {
+export function LiveRefresh({ projectId, isClient }: { projectId: string; isClient: boolean }) {
   const router = useRouter();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const shown = useRef(false);
+
+  useTopics([`${isClient ? "progress" : "project"}:${projectId}`], () => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => router.refresh(), 400);
+  });
 
   useEffect(() => {
-    const supabase = createClient();
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const refreshSoon = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => router.refresh(), 400);
-    };
-
-    const channel = supabase.channel(`project:${projectId}`, { config: { private: true } });
-    (async () => {
-      await supabase.realtime.setAuth();
-      if (cancelled) return;
-      channel
-        .on("broadcast", { event: "INSERT" }, refreshSoon)
-        .on("broadcast", { event: "UPDATE" }, refreshSoon)
-        .on("broadcast", { event: "DELETE" }, refreshSoon)
-        .subscribe();
-    })();
+    // Coming back to a cached project page: show it at once, then catch up on
+    // whatever changed while it was out of sight.
+    if (shown.current) router.refresh();
+    shown.current = true;
     const poll = setInterval(() => {
       if (document.visibilityState === "visible") router.refresh();
-    }, 30_000);
-
+    }, isClient ? 30_000 : 60_000); // clients rely on this until progress events reach them
     return () => {
-      cancelled = true;
-      clearTimeout(timer);
+      clearTimeout(timer.current);
       clearInterval(poll);
-      supabase.removeChannel(channel);
     };
-  }, [projectId, router]);
+  }, [projectId, isClient, router]);
 
   return null;
 }

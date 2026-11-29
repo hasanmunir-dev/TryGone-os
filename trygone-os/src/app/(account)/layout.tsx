@@ -4,6 +4,13 @@ import { ArrowLeftIcon } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserMenu } from "@/components/shell/user-menu";
+import { NotificationsBell } from "@/components/shell/notifications-bell";
+import { getCurrentUser } from "@/lib/auth/dal";
+
+async function AccountBell() {
+  const user = await getCurrentUser();
+  return <NotificationsBell userId={user.id} />;
+}
 
 export default function AccountLayout({ children }: { children: ReactNode }) {
   return (
@@ -15,9 +22,14 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
           </Link>
           <Logo className="max-sm:hidden" />
         </div>
-        <Suspense fallback={<Skeleton className="size-8 rounded-full" />}>
-          <UserMenu compact />
-        </Suspense>
+        <div className="flex items-center gap-2">
+          <Suspense fallback={<Skeleton className="size-8 rounded-md" />}>
+            <AccountBell />
+          </Suspense>
+          <Suspense fallback={<Skeleton className="size-8 rounded-full" />}>
+            <UserMenu compact />
+          </Suspense>
+        </div>
       </header>
       <main className="mx-auto w-full max-w-2xl px-4 py-10">
         <nav className="mb-8 flex gap-1 border-b text-sm">

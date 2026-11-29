@@ -1,21 +1,30 @@
 "use client";
 
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BellIcon, CheckCheckIcon } from "lucide-react";
+import { BellIcon, BellOffIcon, BellRingIcon, CheckCheckIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { changedRecord, changedTable, useTopics } from "@/lib/realtime/topics";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/types/database.types";
+import {
+  enableDesktopNotifications,
+  muteDesktopNotifications,
+  showDesktopNotification,
+  useDesktopNotifications,
+} from "./browser-notifications";
 
-type Notification = Pick<
+type Notification_ = Pick<
   Database["public"]["Tables"]["notifications"]["Row"],
   "id" | "title" | "body" | "link" | "read_at" | "created_at" | "category"
 >;
+
+const PAGE = 20;
+const ASKED = "tg:desktop-notifications:asked";
 
 const timeFormat = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 function relativeTime(iso: string) {
@@ -33,12 +42,14 @@ function relativeTime(iso: string) {
 
 const noopSubscribe = () => () => {};
 
+type Props = { userId: string; organizationId?: string };
+
 /**
  * The bell's data lives in the browser (TanStack Query + Realtime). TanStack
  * Query reads the clock when it creates query state, which Cache Components
  * rejects during prerender, so the live bell mounts on the client only.
  */
-export function NotificationsBell(props: { userId: string; organizationId: string }) {
+export function NotificationsBell(props: Props) {
   const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
   if (!mounted) {
     return (
@@ -53,62 +64,42 @@ export function NotificationsBell(props: { userId: string; organizationId: strin
 /**
  * Direct Supabase reads/writes under RLS ("notifications: own read/update"),
  * live via the private Realtime topic user:{id} (broadcast by a DB trigger).
+ * Outside an organization it lists everything the person has.
  */
-function LiveNotificationsBell({ userId, organizationId }: { userId: string; organizationId: string }) {
+function LiveNotificationsBell({ userId, organizationId }: Props) {
   const supabase = useMemo(() => createClient(), []);
   const queryClient = useQueryClient();
   const router = useRouter();
-  const queryKey = useMemo(() => ["notifications", userId, organizationId], [userId, organizationId]);
+  const desktop = useDesktopNotifications();
+  const [open, setOpen] = useState(false);
+  const [limit, setLimit] = useState(PAGE);
+  const queryKey = useMemo(() => ["notifications", userId, organizationId ?? "all"], [userId, organizationId]);
 
   const { data, isLoading } = useQuery({
-    queryKey,
+    queryKey: [...queryKey, limit],
+    placeholderData: (previous) => previous,
     queryFn: async () => {
-      const scope = `organization_id.eq.${organizationId},organization_id.is.null`;
-      const [list, unread] = await Promise.all([
-        supabase
-          .from("notifications")
-          .select("id, title, body, link, read_at, created_at, category")
-          .is("archived_at", null)
-          .or(scope)
-          .order("created_at", { ascending: false })
-          .limit(20),
-        supabase
-          .from("notifications")
-          .select("id", { count: "exact", head: true })
-          .is("read_at", null)
-          .is("archived_at", null)
-          .or(scope),
-      ]);
-      if (list.error) throw list.error;
-      return { items: (list.data ?? []) as Notification[], unread: unread.count ?? 0 };
+      let list = supabase
+        .from("notifications")
+        .select("id, title, body, link, read_at, created_at, category")
+        .is("archived_at", null)
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      let unread = supabase
+        .from("notifications")
+        .select("id", { count: "exact", head: true })
+        .is("read_at", null)
+        .is("archived_at", null);
+      if (organizationId) {
+        const scope = `organization_id.eq.${organizationId},organization_id.is.null`;
+        list = list.or(scope);
+        unread = unread.or(scope);
+      }
+      const [rows, count] = await Promise.all([list, unread]);
+      if (rows.error) throw rows.error;
+      return { items: (rows.data ?? []) as Notification_[], unread: count.count ?? 0 };
     },
   });
-
-  useEffect(() => {
-    let cancelled = false;
-    const channel = supabase.channel(`user:${userId}`, { config: { private: true } });
-
-    (async () => {
-      await supabase.realtime.setAuth(); // private topics are authorized by RLS on realtime.messages
-      if (cancelled) return;
-      channel
-        .on("broadcast", { event: "INSERT" }, (message) => {
-          const record = (message.payload as { record?: { table?: string } & Partial<Notification> & { organization_id?: string | null } })?.record;
-          const table = (message.payload as { table?: string })?.table;
-          if (table && table !== "notifications") return;
-          if (record?.organization_id && record.organization_id !== organizationId) return;
-          queryClient.invalidateQueries({ queryKey });
-          if (record?.title) toast(record.title, { description: record.body ?? undefined });
-        })
-        .on("broadcast", { event: "UPDATE" }, () => queryClient.invalidateQueries({ queryKey }))
-        .subscribe();
-    })();
-
-    return () => {
-      cancelled = true;
-      supabase.removeChannel(channel);
-    };
-  }, [supabase, userId, organizationId, queryClient, queryKey]);
 
   const markRead = useMutation({
     mutationFn: async (id: string) => {
@@ -125,27 +116,62 @@ function LiveNotificationsBell({ userId, organizationId }: { userId: string; org
     },
     onMutate: async () => {
       await queryClient.cancelQueries({ queryKey });
-      const previous = queryClient.getQueryData<{ items: Notification[]; unread: number }>(queryKey);
+      const key = [...queryKey, limit];
+      const previous = queryClient.getQueryData<{ items: Notification_[]; unread: number }>(key);
       if (previous) {
         const now = new Date().toISOString();
-        queryClient.setQueryData(queryKey, {
+        queryClient.setQueryData(key, {
           unread: 0,
           items: previous.items.map((n) => ({ ...n, read_at: n.read_at ?? now })),
         });
       }
-      return { previous };
+      return { previous, key };
     },
     onError: (_e, _v, ctx) => {
-      if (ctx?.previous) queryClient.setQueryData(queryKey, ctx.previous);
+      if (ctx?.previous) queryClient.setQueryData(ctx.key, ctx.previous);
       toast.error("Couldn't mark notifications as read");
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey }),
   });
 
+  const openNotification = (n: { id: string; link?: string | null; read_at?: string | null }) => {
+    if (!n.read_at) markRead.mutate(n.id);
+    if (n.link) {
+      setOpen(false);
+      router.push(n.link);
+    }
+  };
+
+  useTopics([`user:${userId}`], (_topic, message) => {
+    if (changedTable(message) && changedTable(message) !== "notifications") return;
+    queryClient.invalidateQueries({ queryKey });
+    if (message.event !== "INSERT") return;
+    const record = changedRecord<Notification_>(message);
+    if (!record?.id || !record.title) return;
+    toast(record.title, { description: record.body ?? undefined });
+    const { id, title, body, link } = record;
+    showDesktopNotification({ id, title, body, onClick: () => openNotification({ id, link }) });
+  });
+
+  // Offer desktop notifications once per browser.
+  useEffect(() => {
+    if (desktop !== "default" || localStorage.getItem(ASKED)) return;
+    const timer = setTimeout(() => {
+      localStorage.setItem(ASKED, "1");
+      toast("Get notifications on your desktop?", {
+        description: "You'll see them even when this tab is in the background.",
+        duration: 15_000,
+        action: { label: "Turn on", onClick: () => void enableDesktopNotifications() },
+      });
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [desktop]);
+
   const unread = data?.unread ?? 0;
+  const items = data?.items ?? [];
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={
           <Button variant="ghost" size="icon" className="relative" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"} />
@@ -158,48 +184,77 @@ function LiveNotificationsBell({ userId, organizationId }: { userId: string; org
           </span>
         ) : null}
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(22rem,calc(100vw-2rem))] p-0">
-        <div className="flex items-center justify-between border-b px-3 py-2">
+      {/* As tall as its content, up to the room below the bell; then the list scrolls. */}
+      <PopoverContent
+        align="end"
+        className="max-h-[min(var(--available-height),36rem)] w-[min(24rem,calc(100vw-2rem))] gap-0 overflow-hidden p-0"
+      >
+        <div className="flex shrink-0 items-center justify-between border-b px-3 py-2">
           <p className="text-sm font-medium">Notifications</p>
           <Button variant="ghost" size="xs" disabled={unread === 0 || markAllRead.isPending} onClick={() => markAllRead.mutate()}>
             <CheckCheckIcon data-icon="inline-start" /> Mark all read
           </Button>
         </div>
-        <ScrollArea className="max-h-96">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {isLoading ? (
             <p className="p-6 text-center text-sm text-muted-foreground">Loading…</p>
-          ) : !data?.items.length ? (
+          ) : !items.length ? (
             <div className="p-8 text-center">
               <BellIcon className="mx-auto mb-2 size-6 text-muted-foreground/60" />
               <p className="text-sm text-muted-foreground">You&apos;re all caught up.</p>
             </div>
           ) : (
-            <ul className="divide-y">
-              {data.items.map((n) => (
-                <li key={n.id}>
-                  <button
-                    type="button"
-                    className={cn(
-                      "flex w-full gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted",
-                      !n.read_at && "bg-secondary/40",
-                    )}
-                    onClick={() => {
-                      if (!n.read_at) markRead.mutate(n.id);
-                      if (n.link) router.push(n.link);
-                    }}
-                  >
-                    <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.read_at ? "bg-transparent" : "bg-clay")} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{n.title}</span>
-                      {n.body ? <span className="line-clamp-2 text-xs text-muted-foreground">{n.body}</span> : null}
-                      <span className="mt-0.5 block text-[0.7rem] text-muted-foreground">{relativeTime(n.created_at)}</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="divide-y">
+                {items.map((n) => (
+                  <li key={n.id}>
+                    <button
+                      type="button"
+                      className={cn(
+                        "flex w-full gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted",
+                        !n.read_at && "bg-secondary/40",
+                      )}
+                      onClick={() => openNotification(n)}
+                    >
+                      <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.read_at ? "bg-transparent" : "bg-clay")} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">{n.title}</span>
+                        {n.body ? <span className="line-clamp-2 text-xs text-muted-foreground">{n.body}</span> : null}
+                        <span className="mt-0.5 block text-[0.7rem] text-muted-foreground">{relativeTime(n.created_at)}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {items.length >= limit ? (
+                <div className="border-t p-2 text-center">
+                  <Button variant="ghost" size="xs" onClick={() => setLimit((n) => n + PAGE)}>
+                    Show older
+                  </Button>
+                </div>
+              ) : null}
+            </>
           )}
-        </ScrollArea>
+        </div>
+        {desktop !== "unsupported" ? (
+          <div className="flex shrink-0 items-center justify-between gap-2 border-t px-3 py-2 text-xs text-muted-foreground">
+            {desktop === "denied" ? (
+              <span>Desktop notifications are blocked in your browser&apos;s site settings.</span>
+            ) : (
+              <>
+                <span>Desktop notifications are {desktop === "on" ? "on" : "off"}.</span>
+                <Button
+                  variant="outline"
+                  size="xs"
+                  onClick={() => (desktop === "on" ? muteDesktopNotifications() : void enableDesktopNotifications())}
+                >
+                  {desktop === "on" ? <BellOffIcon data-icon="inline-start" /> : <BellRingIcon data-icon="inline-start" />}
+                  {desktop === "on" ? "Turn off" : "Turn on"}
+                </Button>
+              </>
+            )}
+          </div>
+        ) : null}
       </PopoverContent>
     </Popover>
   );

@@ -4,6 +4,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { NotificationsBell } from "@/components/shell/notifications-bell";
 import { LeafMark } from "@/components/brand/logo";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { requirePlatformAdmin } from "@/lib/platform/admin";
@@ -41,6 +42,9 @@ async function AdminShell({ children }: { children: ReactNode }) {
           <Badge className="border-transparent bg-clay text-white">Platform admin</Badge>
           <span className="truncate text-sm text-muted-foreground max-sm:hidden">
             Changes here affect every organization. Every action is audited.
+          </span>
+          <span className="ml-auto flex items-center gap-2">
+            <NotificationsBell userId={user.id} />
           </span>
         </header>
         <div className="flex-1 px-4 py-6 sm:px-6 lg:px-8">

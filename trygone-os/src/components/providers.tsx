@@ -19,7 +19,8 @@ export function Providers({ children }: { children: ReactNode }) {
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           {children}
-          <Toaster position="bottom-right" />
+          {/* Top of the screen: clear of the message box and its Send button. */}
+          <Toaster position="top-center" />
         </TooltipProvider>
       </QueryClientProvider>
     </ThemeProvider>

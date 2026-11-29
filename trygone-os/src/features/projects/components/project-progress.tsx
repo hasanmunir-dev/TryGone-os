@@ -23,9 +23,14 @@ export function ProjectProgress({
         </p>
       </div>
       <div className="flex h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
-        {counted.map((s) =>
-          s.count ? <div key={s.id} style={{ width: `${(s.count / total) * 100}%`, backgroundColor: s.color }} /> : null,
-        )}
+        {/* Every segment stays mounted so its width can animate, briefly. */}
+        {counted.map((s) => (
+          <div
+            key={s.id}
+            className="transition-[width] duration-75 ease-out"
+            style={{ width: `${(s.count / total) * 100}%`, backgroundColor: s.color }}
+          />
+        ))}
       </div>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         {counted.map((s) => (

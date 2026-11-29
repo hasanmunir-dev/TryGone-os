@@ -5,14 +5,14 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { getDirectory } from "@/features/members/directory";
 import { createChannel, createGroup, startDirectMessage } from "@/features/messages/actions";
-import { ConversationLinks, MessagesFrame } from "@/features/messages/components/conversation-nav";
+import { ConversationList, MessagesFrame } from "@/features/messages/components/conversation-nav";
 import { getConversations } from "@/features/messages/queries";
 import { getCurrentUser, getOrganization } from "@/lib/auth/dal";
 import { can } from "@/lib/permissions/keys";
 
 export default function MessagesLayout({ children, params }: LayoutProps<"/o/[orgSlug]/messages">) {
   return (
-    <Suspense fallback={<Skeleton className="mx-auto h-128 w-full max-w-6xl" />}>
+    <Suspense fallback={<Skeleton className="h-128 w-full" />}>
       <Messages params={params}>{children}</Messages>
     </Suspense>
   );
@@ -33,7 +33,6 @@ async function Messages({ params, children }: { params: Promise<{ orgSlug: strin
   const people = directory
     .filter((p) => p.userId !== user.id && !p.isExternal)
     .map((p) => ({ value: p.userId, label: p.name }));
-  const mine = conversations.filter((c) => c.isMember && !c.projectKey);
 
   const list = (
     <>
@@ -84,25 +83,14 @@ async function Messages({ params, children }: { params: Promise<{ orgSlug: strin
           />
         ) : null}
       </div>
-      <ConversationLinks orgBase={base} title="Channels" items={mine.filter((c) => c.kind === "channel")} />
-      <ConversationLinks
-        orgBase={base}
-        title="Direct messages and groups"
-        items={mine.filter((c) => c.kind !== "channel")}
-        empty={org.isExternal ? undefined : "No conversations yet."}
-      />
-      <ConversationLinks orgBase={base} title="Projects" items={conversations.filter((c) => c.projectKey)} />
-      <ConversationLinks
-        orgBase={base}
-        title="Channels you can join"
-        items={conversations.filter((c) => c.kind === "channel" && !c.isMember && !c.isPrivate)}
-      />
+      <ConversationList orgBase={base} userId={user.id} conversations={conversations} showEmptyDirect={!org.isExternal} />
     </>
   );
 
   return (
     <MessagesFrame base={`${base}/messages`} list={list}>
-      <AutoRefresh seconds={20} />
+      {/* A fallback: the list and the thread update live. */}
+      <AutoRefresh seconds={90} />
       {children}
     </MessagesFrame>
   );
