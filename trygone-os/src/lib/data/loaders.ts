@@ -156,22 +156,6 @@ export async function cachedOrganizationProfile(orgId: string) {
   return { ...org.data, timezone: settings.data?.timezone ?? "UTC" };
 }
 
-export async function cachedOrganizationOverview(orgId: string) {
-  "use cache: remote";
-  cacheTag(tags.org(orgId), tags.orgRoles(orgId));
-  cacheLife(profileLife);
-  const admin = createAdminClient();
-  const [members, roles] = await Promise.all([
-    admin
-      .from("organization_memberships")
-      .select("id", { count: "exact", head: true })
-      .eq("organization_id", orgId)
-      .eq("status", "active"),
-    admin.from("roles").select("key, name").eq("organization_id", orgId).order("position"),
-  ]);
-  return { activeMembers: members.count ?? 0, roles: roles.data ?? [] };
-}
-
 export async function cachedRoleMatrix(orgId: string) {
   "use cache: remote";
   cacheTag(tags.orgRoles(orgId));
