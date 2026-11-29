@@ -377,3 +377,26 @@ select set_config('request.jwt.claims', '{"role": "service_role"}', true);
 delete from public.organizations where slug = 'acme';
 select t_assert((select count(*) from public.organizations) = 0, 'gone');
 select t_assert((select count(*) from public.projects) = 0, 'projects gone');
+
+-- TEST: whoever creates a channel owns it and adds people
+select t_as('00000000-0000-0000-0000-0000000000b1');
+set local role authenticated;
+insert into conversations (organization_id, kind, name, slug, is_private, created_by)
+  values (t_org(), 'channel', 'eng', 'eng', true, auth.uid());
+select t_assert((select m.role from conversation_members m join conversations c on c.id = m.conversation_id
+  where c.slug = 'eng' and m.user_id = auth.uid()) = 'owner', 'creator is owner');
+insert into conversation_members (conversation_id, organization_id, user_id)
+  select id, organization_id, '00000000-0000-0000-0000-0000000000e1' from conversations where slug = 'eng';
+select t_assert((select count(*) from conversation_members m join conversations c on c.id = m.conversation_id
+  where c.slug = 'eng') = 2, 'added');
+
+-- TEST: joining a channel never makes you its owner
+select t_as('00000000-0000-0000-0000-0000000000a1');
+set local role authenticated;
+insert into conversations (organization_id, kind, name, slug, is_private, created_by)
+  values (t_org(), 'channel', 'open', 'open', false, auth.uid());
+select t_as('00000000-0000-0000-0000-0000000000b1');
+insert into conversation_members (conversation_id, organization_id, user_id, role)
+  select id, organization_id, auth.uid(), 'owner' from conversations where slug = 'open';
+select t_assert((select m.role from conversation_members m join conversations c on c.id = m.conversation_id
+  where c.slug = 'open' and m.user_id = auth.uid()) = 'member', 'member only');

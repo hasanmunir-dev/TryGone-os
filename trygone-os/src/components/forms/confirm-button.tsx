@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ComponentProps, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,6 +22,7 @@ export function ConfirmButton({
   description,
   confirmLabel,
   onDone,
+  redirectTo,
   children,
   ...props
 }: ComponentProps<typeof Button> & {
@@ -29,7 +31,10 @@ export function ConfirmButton({
   description: ReactNode;
   confirmLabel: string;
   onDone?: () => void;
+  /** Where to go once it worked, for pages the person can no longer use. */
+  redirectTo?: string;
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const { pending, run } = useServerAction();
 
@@ -53,6 +58,7 @@ export function ConfirmButton({
                 run(action, () => {
                   setOpen(false);
                   onDone?.();
+                  if (redirectTo) router.push(redirectTo);
                 })
               }
             >

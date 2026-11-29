@@ -27,6 +27,7 @@ Run on the **staging** project first, then production. Paste each file into Supa
 | 19 | `20261129000400_repair_drift.sql` | restores items that differ in databases that ran earlier file versions |
 | 20 | `20261129000500_hardening.sql` | only super admins create organizations, internal comments, team chat, leave limits, error log |
 | 21 | `20261129000600_client_view_requests.sql` | clients view and comment only, access requests, one organization per person |
+| 22 | `20261129000700_conversation_creator.sql` | whoever creates a channel or group owns it |
 
 After applying, `node scripts/check-schema.mjs` compares the live database with these files (read-only).
 

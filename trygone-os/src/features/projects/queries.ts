@@ -181,6 +181,8 @@ export async function getTask(projectId: string, number: number) {
     ...task.task_assignees.map((a) => a.user_id),
     ...(must(comments) ?? []).map((c) => c.author_id),
     ...(must(activity) ?? []).map((a) => a.actor_id),
+    // "assigned" and "unassigned" entries name someone who may no longer be on the task.
+    ...(must(activity) ?? []).map((a) => (a.changes as { user_id?: string } | null)?.user_id),
     task.created_by,
   ].filter((id): id is string => Boolean(id));
 

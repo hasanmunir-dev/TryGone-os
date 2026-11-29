@@ -96,6 +96,8 @@ async function Conversation({ params }: Pick<Props, "params">) {
             title="Leave this conversation?"
             description={isPrivate ? "Someone has to add you again to come back." : "You can join again later."}
             confirmLabel="Leave"
+            // A public channel stays readable; anything else is gone once you leave.
+            redirectTo={kind === "channel" && !isPrivate ? undefined : `/o/${org.slug}/messages`}
             action={leaveConversation.bind(null, { orgSlug: org.slug, conversationId })}
           >
             Leave

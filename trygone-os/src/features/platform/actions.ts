@@ -180,7 +180,10 @@ export async function setMemberRole(input: { orgId: string; membershipId: string
     ]);
     if (!membership) return { ok: false, error: "Member not found." };
     if (!role) return { ok: false, error: "Role not found." };
-    if (!role.grants_all && membership.status === "active" && (await activeOwnerCount(orgId, membershipId)) === 0) {
+    // Only the sole owner is protected. A new organization may have none yet.
+    const demotesLastOwner =
+      !role.grants_all && (await activeOwnerCount(orgId, membershipId)) === 0 && (await activeOwnerCount(orgId)) > 0;
+    if (demotesLastOwner) {
       return { ok: false, error: "This is the last owner. Make someone else Owner first." };
     }
 

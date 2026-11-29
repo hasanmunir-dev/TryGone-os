@@ -40,6 +40,8 @@ Then (`20261129000500`): invitation-only access, internal comments and team chat
 
 Then (`20261129000600`): public pages, access requests with approval, one organization per person, view-only clients.
 
+Then (`20261129000700`): channel and group creators own what they create.
+
 Not built: onboarding emails, milestones, task dependencies, time tracking, calendar, message threads and reactions. Academy, finance and phases 7–8 are untouched.
 
 ## Phase 2: Organization and people
