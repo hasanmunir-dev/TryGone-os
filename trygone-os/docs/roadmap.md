@@ -38,6 +38,8 @@ Then (`20261129000300`, `000400`): administrators control everything, clients se
 
 Then (`20261129000500`): invitation-only access, internal comments and team chat, enforced leave limits, search, labels, sprints, load earlier messages, password reset through Resend, error log, backup script, CI.
 
+Then (`20261129000600`): public pages, access requests with approval, one organization per person, view-only clients.
+
 Not built: onboarding emails, milestones, task dependencies, time tracking, calendar, message threads and reactions. Academy, finance and phases 7–8 are untouched.
 
 ## Phase 2: Organization and people

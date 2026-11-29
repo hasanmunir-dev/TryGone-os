@@ -143,15 +143,14 @@ select t_assert((select variables ->> 'actor_name' from email_outbox where to_em
 select t_as('00000000-0000-0000-0000-0000000000c1');
 set local role authenticated;
 insert into task_assignees (task_id, project_id, organization_id, user_id)
-  values (t_task(), t_project('WEB'), t_org(), auth.uid());
+  values (t_task(), t_project('WEB'), t_org(), '00000000-0000-0000-0000-0000000000b1');
 
--- TEST: a client sees their own assignment
+-- TEST: staff cannot assign a client
+-- EXPECT ERROR: Clients cannot be assigned
 select t_as('00000000-0000-0000-0000-0000000000a1');
 set local role authenticated;
 insert into task_assignees (task_id, project_id, organization_id, user_id)
   values (t_task(), t_project('WEB'), t_org(), '00000000-0000-0000-0000-0000000000c1');
-select t_as('00000000-0000-0000-0000-0000000000c1');
-select t_assert((select count(*) from task_assignees) = 1, 'only their own');
 
 -- TEST: staff cannot direct message a client
 -- EXPECT ERROR: project discussion

@@ -76,9 +76,9 @@ async function Task({ params }: Pick<Props, "params">) {
   const base = `/o/${org.slug}/projects/${project.key}`;
   const ids = { projectId: project.id, organizationId: project.organization_id, taskId: task.id };
   const defaultStatus = statuses.find((s) => s.category === "unstarted") ?? statuses[0];
-  // People on the project, plus anyone already assigned who has since left it.
+  // Staff on the project, plus anyone already assigned who has since left it.
   const assignable = [
-    ...people,
+    ...people.filter((p) => !p.isExternal),
     ...task.assigneeIds
       .filter((id) => !people.some((p) => p.userId === id))
       .map((id) => ({ userId: id, name: names.get(id) ?? "Former member", isExternal: false })),
@@ -138,7 +138,7 @@ async function Task({ params }: Pick<Props, "params">) {
             </section>
           ) : null}
 
-          <TaskAttachments {...ids} userId={user.id} canManage={canManage} files={files} />
+          <TaskAttachments {...ids} userId={user.id} canManage={canManage} files={files} canUpload={!org.isExternal} />
 
           <section className="space-y-4">
             <h3 className="font-serif text-xl">Comments</h3>

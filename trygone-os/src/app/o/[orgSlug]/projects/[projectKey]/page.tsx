@@ -30,7 +30,7 @@ async function ProjectBoard({ params }: { params: PageProps<"/o/[orgSlug]/projec
     getStatuses(project.id),
     getProjectTasks(project.id),
     // Clients are never told who is on the work.
-    org.isExternal ? [] : getProjectPeople(project.id),
+    org.isExternal ? [] : getProjectPeople(project.id).then((all) => all.filter((p) => !p.isExternal)),
     org.isExternal ? [] : getLabels(org.id),
     org.isExternal ? [] : getSprints(project.id),
   ]);

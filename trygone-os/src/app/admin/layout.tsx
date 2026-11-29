@@ -8,6 +8,7 @@ import { LeafMark } from "@/components/brand/logo";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { requirePlatformAdmin } from "@/lib/platform/admin";
 import { AdminSidebar } from "@/features/platform/components/admin-sidebar";
+import { countPendingRequests } from "@/features/platform/queries";
 
 export const metadata: Metadata = { title: { default: "Platform admin", template: "%s · Platform admin" } };
 
@@ -29,10 +30,10 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
 async function AdminShell({ children }: { children: ReactNode }) {
   await requirePlatformAdmin();
-  const user = await getCurrentUser();
+  const [user, pendingRequests] = await Promise.all([getCurrentUser(), countPendingRequests()]);
   return (
     <SidebarProvider>
-      <AdminSidebar user={{ name: user.displayName ?? user.fullName, email: user.email }} />
+      <AdminSidebar user={{ name: user.displayName ?? user.fullName, email: user.email }} pendingRequests={pendingRequests} />
       <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/85 px-3 backdrop-blur sm:px-4">
           <SidebarTrigger className="-ml-1" />

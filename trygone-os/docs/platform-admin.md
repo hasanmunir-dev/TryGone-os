@@ -67,3 +67,12 @@ After that, admins grant and remove each other in **/admin → Users**. The "Pla
 
 - **Impersonating users:** risky and easy to abuse; add it only with explicit consent flows and banners.
 - **Hard-deleting organizations or users:** archive / block instead. Permanent deletion should be a reviewed, scripted operation.
+
+## Access requests
+
+The public form stores a row in `access_requests` and notifies every super admin (in the app and by email). In **/admin → Requests**:
+
+- **Approve** creates the organization without making you a member, and invites the requester as Owner (link valid 14 days; it is also shown to you to copy).
+- **Decline** records an optional note. No email is sent.
+
+A person who already owns an organization, or had a request approved for one that still exists, can't be approved again. Super admins are exempt and may create any number of organizations.

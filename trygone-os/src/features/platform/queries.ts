@@ -272,3 +272,25 @@ export async function listErrors() {
   if (error) throw new Error(error.message);
   return data ?? [];
 }
+
+export async function listAccessRequests() {
+  await requirePlatformAdmin();
+  const { data, error } = await createAdminClient()
+    .from("access_requests")
+    .select(
+      "id, organization_name, contact_name, email, phone, website, team_size, message, status, decision_note, decided_at, organization_id, created_at",
+    )
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+export async function countPendingRequests() {
+  await requirePlatformAdmin();
+  const { count } = await createAdminClient()
+    .from("access_requests")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "pending");
+  return count ?? 0;
+}

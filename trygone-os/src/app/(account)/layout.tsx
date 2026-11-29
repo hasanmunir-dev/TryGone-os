@@ -10,7 +10,7 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
     <div className="min-h-svh">
       <header className="flex h-14 items-center justify-between border-b px-4 sm:px-6">
         <div className="flex items-center gap-4">
-          <Link href="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <Link href="/app" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
             <ArrowLeftIcon className="size-4" /> <span className="max-sm:sr-only">Back to workspace</span>
           </Link>
           <Logo className="max-sm:hidden" />

@@ -239,13 +239,14 @@ insert into task_comments (task_id, project_id, organization_id, author_id, body
 select t_assert((select cardinality(mentioned_user_ids) from task_comments) = 0, 'mention removed');
 
 -- TEST: a client cannot be assigned to a project they are not on
--- EXPECT ERROR: does not have access
+-- EXPECT ERROR: Clients cannot be assigned
 select t_as('00000000-0000-0000-0000-0000000000a1');
 set local role authenticated;
 insert into task_assignees (task_id, project_id, organization_id, user_id)
   values (t_task('internal task'), t_project('OPEN'), t_org('acme'), '00000000-0000-0000-0000-0000000000c1');
 
--- TEST: a client on the project can be assigned
+-- TEST: a client on the project cannot be assigned either
+-- EXPECT ERROR: Clients cannot be assigned
 select t_as('00000000-0000-0000-0000-0000000000a1');
 set local role authenticated;
 insert into task_assignees (task_id, project_id, organization_id, user_id)
@@ -257,15 +258,14 @@ select t_as('00000000-0000-0000-0000-0000000000a1');
 set local role authenticated;
 update project_members set role = 'lead' where user_id = '00000000-0000-0000-0000-0000000000c1';
 
--- TEST: client with member access can manage tasks but not the project
+-- TEST: a client's access is always view only
 select t_as('00000000-0000-0000-0000-0000000000a1');
 set local role authenticated;
 update project_members set role = 'member' where user_id = '00000000-0000-0000-0000-0000000000c1';
 select t_as('00000000-0000-0000-0000-0000000000c1');
-insert into tasks (project_id, organization_id, title, number, status_id)
-  values (t_project('SECRET'), t_org('acme'), 'from client', 0, null);
-select t_assert(my_project_access(t_project('SECRET')) = 'write', 'write access');
+select t_assert(my_project_access(t_project('SECRET')) = 'view', 'still view');
 with u as (update projects set name = 'taken over' returning 1) select t_assert((select count(*) from u) = 0, 'cannot manage');
+with u as (update tasks set title = 'taken over' returning 1) select t_assert((select count(*) from u) = 0, 'cannot edit');
 
 -- TEST: project people lists only the people on the project
 select t_as('00000000-0000-0000-0000-0000000000c1');

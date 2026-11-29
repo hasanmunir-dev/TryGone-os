@@ -8,6 +8,10 @@ import { tags } from "@/lib/data/tags";
 import { serverEnv } from "@/lib/env.server";
 import { publicEnv } from "@/lib/env";
 import { emailPasswordReset } from "@/lib/auth/account-emails";
+import { createClient } from "@/lib/supabase/server";
+import type { FormValues } from "@/lib/form-values";
+import { inviteUrl, sendInvitationEmail } from "@/features/invitations/send";
+import { slugSchema } from "@/features/organizations/slug";
 
 // Platform admin mutations. Each one: validate input → fresh admin check →
 // service-role write → audit log → expire affected caches.
@@ -345,5 +349,80 @@ export async function clearErrorLog() {
     const n = data?.length ?? 0;
     await logPlatformAction(admin, { action: "system.clear_errors", targetType: "system", summary: `Cleared ${n} recorded errors` });
     return { ok: true, message: `${n} error${n === 1 ? "" : "s"} cleared.` };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Access requests. The database functions check the super admin themselves, so
+// they run with the signed-in user's session.
+// ---------------------------------------------------------------------------
+export type Approval = { link: string; emailed: boolean };
+
+export async function approveAccessRequest(input: {
+  requestId: string;
+  name: string;
+  slug: string;
+}): Promise<{ ok: true; message: string; data: Approval } | { ok: false; error: string }> {
+  try {
+    const admin = await assertPlatformAdmin();
+    const data = z
+      .object({ requestId: uuid, name: z.string().trim().min(2, "Name the organization.").max(120), slug: slugSchema })
+      .parse(input);
+    const supabase = await createClient();
+    const { data: rows, error } = await supabase.rpc("approve_access_request", {
+      p_request_id: data.requestId,
+      p_name: data.name,
+      p_slug: data.slug,
+    });
+    const approved = rows?.[0];
+    if (error || !approved) {
+      if (error?.code === "23505") return { ok: false, error: "That workspace address is taken. Choose another." };
+      return { ok: false, error: error?.message ?? "The request couldn't be approved." };
+    }
+    await logPlatformAction(admin, {
+      action: "organization.approve_request",
+      targetType: "organization",
+      targetId: approved.organization_id,
+      summary: `Approved ${data.name} for ${approved.email}`,
+    });
+    const problem = await sendInvitationEmail({
+      email: approved.email,
+      token: approved.token,
+      organizationId: approved.organization_id,
+      organizationName: data.name,
+      inviterName: "TryGone",
+      roleName: "Owner",
+      expiresAt: approved.expires_at,
+    });
+    return {
+      ok: true,
+      message: `${data.name} was created.`,
+      data: { link: inviteUrl(approved.token), emailed: !problem },
+    };
+  } catch (e) {
+    if (e instanceof PlatformAdminError) return { ok: false, error: "Platform administrator access required." };
+    if (e instanceof z.ZodError) return { ok: false, error: e.issues[0]?.message ?? "Invalid input." };
+    console.error("[approve request]", e);
+    return { ok: false, error: "Something went wrong." };
+  }
+}
+
+export async function declineAccessRequest(ctx: { requestId: string }, values: FormValues): Promise<ActionResult> {
+  return run(async (admin) => {
+    const data = z.object({ requestId: uuid, note: z.string().trim().max(500) }).parse({ ...ctx, ...values });
+    const supabase = await createClient();
+    const { error } = await supabase.rpc("decline_access_request", {
+      p_request_id: data.requestId,
+      p_note: data.note || undefined,
+    });
+    if (error) return { ok: false, error: error.message };
+    await logPlatformAction(admin, {
+      action: "organization.decline_request",
+      targetType: "organization",
+      targetId: data.requestId,
+      summary: "Declined an access request",
+      details: { note: data.note },
+    });
+    return { ok: true, message: "Request declined." };
   });
 }

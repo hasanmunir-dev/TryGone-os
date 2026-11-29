@@ -47,7 +47,16 @@ export function InviteForm({
         onSubmit={(e) => {
           e.preventDefault();
           run(
-            () => inviteMembers({ orgSlug, emails, roleId, message, projectIds, projectAccess, sendEmail }),
+            () =>
+              inviteMembers({
+                orgSlug,
+                emails,
+                roleId,
+                message,
+                projectIds,
+                projectAccess: isClient ? "viewer" : projectAccess,
+                sendEmail,
+              }),
             (result) => {
               setOutcomes(result ?? []);
               // Keep only the addresses that still need attention.
@@ -80,7 +89,7 @@ export function InviteForm({
             />
             {isClient ? (
               <FieldDescription>
-                Clients see only the projects you add them to: tasks, comments and the project discussion.
+                Clients see only the projects you add them to. They can view tasks, comment and join the discussion.
               </FieldDescription>
             ) : null}
           </Field>
@@ -104,7 +113,7 @@ export function InviteForm({
                   </label>
                 ))}
               </div>
-              {projectIds.length ? (
+              {projectIds.length && !isClient ? (
                 <label className="flex items-center gap-2 text-sm">
                   Project access
                   <Dropdown

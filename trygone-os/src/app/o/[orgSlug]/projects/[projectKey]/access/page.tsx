@@ -69,7 +69,13 @@ async function Access({ params }: Pick<Props, "params">) {
                     </TableCell>
                     <TableCell className="text-right">
                       {canManage ? (
-                        <MemberAccess projectId={project.id} userId={m.userId} name={m.name} role={m.role} />
+                        <MemberAccess
+                          projectId={project.id}
+                          userId={m.userId}
+                          name={m.name}
+                          role={m.role}
+                          isClient={details.get(m.userId)?.isExternal ?? false}
+                        />
                       ) : (
                         <span className="text-sm">{PROJECT_ROLES[m.role]}</span>
                       )}
@@ -147,6 +153,7 @@ async function Access({ params }: Pick<Props, "params">) {
                     organizationId={project.organization_id}
                     roleId={r.id}
                     name={r.name}
+                    isClient={r.is_external}
                     access={access.roleGrants.find((g) => g.role_id === r.id)?.access ?? ""}
                   />
                 </li>

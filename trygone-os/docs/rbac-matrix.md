@@ -64,7 +64,7 @@ Notes:
 |---|---|
 | See projects they were added to, directly or through a role, even private ones | See other projects, including organization-visible ones |
 | Read their tasks, comments and activity; comment; read and post in the project discussion | Read the member directory, roles, teams, departments, channels, HR, finance, academy, documents or settings |
-| Create and edit tasks, when added as **member** | Lead a project, manage its people or settings, create projects, invite anyone |
+| Download task files | Create or edit tasks, upload task files, be assigned, lead a project, manage people or settings, invite anyone |
 | See the names and emails of people they work with | See other people's time entries, or start direct messages |
 
 In SQL, `private.my_org_ids()` returns only organizations where you are **internal**, so "members can read" policies exclude clients by default. `private.my_member_org_ids()` includes client memberships.
@@ -162,3 +162,7 @@ These replace earlier statements in this document.
 
 - **Administrator** holds every permission, including finance, HR and billing, and cannot be weakened. Only an Owner can change another Owner or grant the Owner role.
 - **Clients** never see staff: no names, emails, assignees, activity, role grants, direct messages, groups or channels. Staff appear to them as "{organization} team", in the app, notifications, emails and invitations. They see other clients on the same project, and whatever staff type into titles, descriptions, comments, messages and file names.
+
+## 9. Changes in 20261129000600
+
+Clients are view and comment only: any seat or role grant given to a client becomes "viewer", they cannot be assigned tasks, and they cannot upload task files. They still post in the project discussion, with attachments.

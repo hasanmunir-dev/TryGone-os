@@ -5,8 +5,7 @@ import { ArrowRightIcon, CheckCircle2Icon, CircleIcon, ShieldCheckIcon, UsersIco
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MyTaskList } from "@/features/projects/components/my-tasks";
-import { getMyTasks, getProjects } from "@/features/projects/queries";
+import { getProjects } from "@/features/projects/queries";
 import { getCurrentUser, getOrganization, type MyOrganization } from "@/lib/auth/dal";
 import { can } from "@/lib/permissions/keys";
 import { getOrganizationOverview } from "@/lib/data/organization";
@@ -115,9 +114,9 @@ async function Dashboard({ params }: { params: PageProps<"/o/[orgSlug]">["params
   );
 }
 
-/** Clients see their projects and their own tasks, nothing about the organization. */
+/** Clients see their projects, nothing about the organization. */
 async function ClientDashboard({ org }: { org: MyOrganization }) {
-  const [user, projects, tasks] = await Promise.all([getCurrentUser(), getProjects(org.id), getMyTasks(org.id)]);
+  const [user, projects] = await Promise.all([getCurrentUser(), getProjects(org.id)]);
   const firstName = (user.fullName ?? user.email).split(/[\s@]/)[0];
 
   return (
@@ -152,10 +151,6 @@ async function ClientDashboard({ org }: { org: MyOrganization }) {
             You haven&apos;t been added to a project yet.
           </p>
         )}
-      </section>
-      <section className="space-y-3">
-        <h2 className="font-serif text-2xl">Assigned to you</h2>
-        <MyTaskList orgSlug={org.slug} tasks={tasks} />
       </section>
     </div>
   );

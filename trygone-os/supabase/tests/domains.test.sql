@@ -12,7 +12,8 @@ insert into auth.users (id, email, email_confirmed_at) values
   ('00000000-0000-0000-0000-00000000000b', 'bob@trygone.com', now()),
   ('00000000-0000-0000-0000-00000000000c', 'carol@other.com', now()),
   ('00000000-0000-0000-0000-00000000000d', 'dave@trygone.com', now()),
-  ('00000000-0000-0000-0000-00000000000f', 'frank@trygone.com', now());
+  ('00000000-0000-0000-0000-00000000000f', 'frank@trygone.com', now()),
+  ('00000000-0000-0000-0000-0000000000aa', 'second@other.com', now());
 update public.profiles set full_name = initcap(split_part(email, '@', 1));
 create or replace function public.t_as(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'role', 'authenticated')::text, true);
@@ -35,6 +36,8 @@ end $$;
 select t_as('00000000-0000-0000-0000-00000000000a');
 set role authenticated;
 select create_organization('TryGone', 'trygone');
+-- A second organization needs a second creator (one organization per person).
+select t_as('00000000-0000-0000-0000-0000000000aa');
 select create_organization('Other Org', 'other-org');
 reset role;
 select set_config('request.jwt.claims', '', false);

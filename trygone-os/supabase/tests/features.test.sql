@@ -77,10 +77,29 @@ reset role;
 select set_config('request.jwt.claims', '', false);
 commit;
 
--- TEST: a client reads and uploads files on their project's tasks
+-- TEST: a client reads files on their project's tasks
 select t_as('00000000-0000-0000-0000-0000000000c1');
 set local role authenticated;
 select t_assert((select count(*) from storage.objects) = 1, 'sees the spec');
+
+-- TEST: a client cannot upload to a task
+-- EXPECT ERROR: row-level security
+select t_as('00000000-0000-0000-0000-0000000000c1');
+set local role authenticated;
+insert into storage.objects (bucket_id, name, owner_id)
+  values ('org-files', t_file('tasks', t_task('client task'), 'mine.png'), auth.uid()::text);
+
+-- TEST: a client cannot add a task attachment record
+-- EXPECT ERROR: row-level security
+select t_as('00000000-0000-0000-0000-0000000000c1');
+set local role authenticated;
+insert into task_attachments (task_id, project_id, organization_id, storage_path, file_name, uploaded_by)
+  select id, project_id, organization_id, t_file('tasks', id, 'mine.png'), 'mine.png', auth.uid()
+    from tasks where title = 'client task';
+
+-- TEST: staff upload and delete their own task files
+select t_as('00000000-0000-0000-0000-0000000000a1');
+set local role authenticated;
 insert into storage.objects (bucket_id, name, owner_id)
   values ('org-files', t_file('tasks', t_task('client task'), 'mine.png'), auth.uid()::text);
 insert into task_attachments (task_id, project_id, organization_id, storage_path, file_name, uploaded_by)
@@ -117,7 +136,7 @@ insert into storage.objects (bucket_id, name, owner_id)
 
 -- TEST: an attachment cannot point at another task's folder
 -- EXPECT ERROR: right folder
-select t_as('00000000-0000-0000-0000-0000000000c1');
+select t_as('00000000-0000-0000-0000-0000000000a1');
 set local role authenticated;
 insert into task_attachments (task_id, project_id, organization_id, storage_path, file_name, uploaded_by)
   select id, project_id, organization_id, t_file('tasks', t_task('hidden task'), 'x'), 'x', auth.uid()

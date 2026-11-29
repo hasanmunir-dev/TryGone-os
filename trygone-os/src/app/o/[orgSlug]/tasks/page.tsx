@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/shell/page-header";
 import { MyTaskList } from "@/features/projects/components/my-tasks";
 import { getMyTasks } from "@/features/projects/queries";
-import { getOrganization } from "@/lib/auth/dal";
+import { getInternalOrganization } from "@/lib/auth/dal";
 
 export const metadata: Metadata = { title: "My tasks" };
 
@@ -21,6 +21,6 @@ export default function MyTasksPage({ params }: PageProps<"/o/[orgSlug]/tasks">)
 
 async function Tasks({ params }: { params: PageProps<"/o/[orgSlug]/tasks">["params"] }) {
   const { orgSlug } = await params;
-  const org = await getOrganization(orgSlug);
+  const org = await getInternalOrganization(orgSlug); // clients are never assigned work
   return <MyTaskList orgSlug={org.slug} tasks={await getMyTasks(org.id)} />;
 }

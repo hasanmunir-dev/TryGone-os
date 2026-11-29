@@ -102,7 +102,7 @@ export async function updatePassword(_: AuthFormState, formData: FormData): Prom
     }
     return { error: "We couldn't update your password. Try again." };
   }
-  redirect("/?password=updated");
+  redirect("/app?password=updated");
 }
 
 // ---------------------------------------------------------------------------

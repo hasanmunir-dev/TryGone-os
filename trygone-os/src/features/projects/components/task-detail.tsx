@@ -11,6 +11,7 @@ import { Dropdown } from "@/components/forms/dropdown";
 import { Textarea } from "@/components/forms/native";
 import { useOptimisticAction } from "@/hooks/use-optimistic-action";
 import { useServerAction } from "@/hooks/use-server-action";
+import { formatDate } from "@/lib/format";
 import { FormDialog } from "@/components/forms/form-dialog";
 import {
   addComment,
@@ -144,6 +145,29 @@ export function TaskFields({
   const save = (patch: { statusId?: string; priority?: string; type?: string; sprintId?: string; dueDate?: string }) =>
     fields.change({ ...value, ...patch }, () => updateTask({ taskId, ...patch }));
   const disabled = !canWrite || fields.pending;
+
+  if (!canWrite) {
+    const rows: [string, string][] = [
+      ["Status", statuses.find((s) => s.id === statusId)?.name ?? "—"],
+      ["Priority", PRIORITIES[priority as keyof typeof PRIORITIES]?.label ?? "—"],
+      ["Type", TASK_TYPES[type as keyof typeof TASK_TYPES]?.label ?? "—"],
+      ["Due date", dueDate ? formatDate(dueDate) : "—"],
+      // Who is working on it is for the team only.
+      ...(showAssignees
+        ? [["Assignees", people.filter((p) => assigneeIds.includes(p.userId)).map((p) => p.name).join(", ") || "—"] as [string, string]]
+        : []),
+    ];
+    return (
+      <dl className="space-y-3 rounded-lg border bg-card p-4">
+        {rows.map(([term, detail]) => (
+          <div key={term}>
+            <dt className="text-xs text-muted-foreground">{term}</dt>
+            <dd className="text-sm">{detail}</dd>
+          </div>
+        ))}
+      </dl>
+    );
+  }
 
   return (
     <div className="space-y-4 rounded-lg border bg-card p-4">

@@ -14,6 +14,57 @@ export type Database = {
   }
   public: {
     Tables: {
+      access_requests: {
+        Row: {
+          contact_name: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          email: string
+          id: string
+          message: string | null
+          organization_id: string | null
+          organization_name: string
+          phone: string | null
+          status: string
+          team_size: string | null
+          website: string | null
+        }
+        Insert: {
+          contact_name: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          email: string
+          id?: string
+          message?: string | null
+          organization_id?: string | null
+          organization_name: string
+          phone?: string | null
+          status?: string
+          team_size?: string | null
+          website?: string | null
+        }
+        Update: {
+          contact_name?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          email?: string
+          id?: string
+          message?: string | null
+          organization_id?: string | null
+          organization_name?: string
+          phone?: string | null
+          status?: string
+          team_size?: string | null
+          website?: string | null
+        }
+        Relationships: []
+      }
       app_errors: {
         Row: {
           created_at: string
@@ -4842,6 +4893,31 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      approve_access_request: {
+        Args: { p_name: string; p_request_id: string; p_slug: string }
+        Returns: {
+          email: string
+          expires_at: string
+          organization_id: string
+          token: string
+        }[]
+      }
+      decline_access_request: {
+        Args: { p_note?: string; p_request_id: string }
+        Returns: undefined
+      }
+      submit_access_request: {
+        Args: {
+          p_contact_name: string
+          p_email: string
+          p_message?: string
+          p_organization_name: string
+          p_phone?: string
+          p_team_size?: string
+          p_website?: string
+        }
+        Returns: string
+      }
       delete_role: {
         Args: { p_role_id: string }
         Returns: undefined

@@ -4,8 +4,8 @@ import { getMyOrganizations, getOptionalUser } from "@/lib/auth/dal";
 import { showPlatformAdminLink } from "@/lib/platform/admin";
 import { LeafMark } from "@/components/brand/logo";
 
-// app.trygone.com/ → the user's workspace, onboarding, or sign-in.
-// (The public marketing site is the separate `trygone` project on trygone.com.)
+// /app → the signed-in user's workspace, onboarding, or sign-in. "/" is the
+// public landing page; the proxy sends signed-in visitors here.
 
 async function Route() {
   const user = await getOptionalUser();

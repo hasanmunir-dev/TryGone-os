@@ -34,7 +34,7 @@ export const NAV: NavSection[] = [
     label: "Work",
     items: [
       { label: "Projects", href: "/projects", icon: FolderKanbanIcon, client: true },
-      { label: "My tasks", href: "/tasks", icon: ListChecksIcon, client: true },
+      { label: "My tasks", href: "/tasks", icon: ListChecksIcon },
       { label: "Messages", href: "/messages", icon: MessagesSquareIcon, client: true },
     ],
   },

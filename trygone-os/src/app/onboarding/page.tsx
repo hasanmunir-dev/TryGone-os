@@ -71,7 +71,7 @@ export default function OnboardingPage() {
   return (
     <div className="min-h-svh">
       <header className="flex h-14 items-center justify-between border-b px-4 sm:px-6">
-        <Link href="/">
+        <Link href="/app">
           <Logo />
         </Link>
         <Suspense fallback={<Skeleton className="size-8 rounded-full" />}>

@@ -29,6 +29,7 @@ export function AddPeopleForm({
   const [role, setRole] = useState("member");
   const includesClient = candidates.some((c) => c.isExternal && selected.includes(c.userId));
   const invalidLead = includesClient && role === "lead";
+  const clientNote = includesClient && role === "member";
 
   if (!candidates.length) {
     return <p className="text-sm text-muted-foreground">Everyone in the organization is already on this project.</p>;
@@ -71,6 +72,7 @@ export function AddPeopleForm({
           {pending ? "Adding…" : `Add ${selected.length || ""}`.trim()}
         </Button>
         {invalidLead ? <span className="text-sm text-destructive">A client can&apos;t lead a project.</span> : null}
+        {clientNote ? <span className="text-sm text-muted-foreground">Clients are added as viewers.</span> : null}
       </div>
     </form>
   );
@@ -81,22 +83,28 @@ export function MemberAccess({
   userId,
   name,
   role,
+  isClient,
 }: {
   projectId: string;
   userId: string;
   name: string;
   role: string;
+  isClient: boolean;
 }) {
   const access = useOptimisticAction(role);
   return (
     <div className="flex items-center justify-end gap-2">
-      <Dropdown
-        aria-label={`Access of ${name}`}
-        value={access.value}
-        disabled={access.pending}
-        onChange={(next) => access.change(next, () => setProjectMemberRole({ projectId, userId, role: next }))}
-        options={toOptions(PROJECT_ROLES)}
-      />
+      {isClient ? (
+        <span className="text-sm text-muted-foreground">Views and comments</span>
+      ) : (
+        <Dropdown
+          aria-label={`Access of ${name}`}
+          value={access.value}
+          disabled={access.pending}
+          onChange={(next) => access.change(next, () => setProjectMemberRole({ projectId, userId, role: next }))}
+          options={toOptions(PROJECT_ROLES)}
+        />
+      )}
       <ConfirmButton
         variant="ghost"
         size="xs"
@@ -118,12 +126,14 @@ export function RoleAccess({
   roleId,
   name,
   access,
+  isClient,
 }: {
   projectId: string;
   organizationId: string;
   roleId: string;
   name: string;
   access: string;
+  isClient: boolean;
 }) {
   const grant = useOptimisticAction(access);
   return (
@@ -142,7 +152,7 @@ export function RoleAccess({
       options={[
         { value: "", label: "Not added through this role" },
         { value: "viewer", label: "Everyone with it can view and comment" },
-        { value: "member", label: "Everyone with it can create and edit tasks" },
+        ...(isClient ? [] : [{ value: "member", label: "Everyone with it can create and edit tasks" }]),
       ]}
     />
   );

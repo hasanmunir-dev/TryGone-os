@@ -42,7 +42,7 @@ async function Invite({ params }: { params: PageProps<"/invite/[token]">["params
               : "This link has already been used, was replaced by a newer one, or isn't valid."
           }
         />
-        <Link href="/" className={buttonVariants({ size: "lg", className: "w-full" })}>
+        <Link href={user ? "/app" : "/login"} className={buttonVariants({ size: "lg", className: "w-full" })}>
           {user ? "Go to my workspace" : "Sign in"}
         </Link>
       </>

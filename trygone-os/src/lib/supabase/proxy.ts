@@ -4,7 +4,7 @@ import type { Database } from "@/types/database.types";
 import { publicEnv } from "@/lib/env";
 
 /** Paths that need a session. Everything else is public. */
-const PROTECTED_PREFIXES = ["/o/", "/onboarding", "/account", "/admin"];
+const PROTECTED_PREFIXES = ["/o/", "/onboarding", "/account", "/admin", "/app/"];
 /** Signed-in users are sent away from these. */
 const GUEST_ONLY = ["/login", "/forgot-password"];
 
@@ -53,8 +53,9 @@ export async function updateSession(request: NextRequest) {
   if (!signedIn && matches(pathname, PROTECTED_PREFIXES)) {
     return redirectTo(`/login?next=${encodeURIComponent(pathname + search)}`);
   }
-  if (signedIn && matches(pathname, GUEST_ONLY)) {
-    return redirectTo("/");
+  // "/" is the public landing page; members go straight to their workspace.
+  if (signedIn && (pathname === "/" || matches(pathname, GUEST_ONLY))) {
+    return redirectTo(pathname === "/" && search ? `/app${search}` : "/app");
   }
   return response;
 }

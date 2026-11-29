@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeftIcon, BugIcon, BuildingIcon, LayoutDashboardIcon, MailIcon, ScrollTextIcon, ShieldIcon, UsersIcon } from "lucide-react";
+import { ArrowLeftIcon, BugIcon, InboxIcon, BuildingIcon, LayoutDashboardIcon, MailIcon, ScrollTextIcon, ShieldIcon, UsersIcon } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -11,6 +11,7 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
@@ -19,6 +20,7 @@ import { UserMenuClient } from "@/components/shell/user-menu-client";
 
 const NAV = [
   { href: "/admin", label: "Overview", icon: LayoutDashboardIcon, exact: true },
+  { href: "/admin/requests", label: "Requests", icon: InboxIcon },
   { href: "/admin/organizations", label: "Organizations", icon: BuildingIcon },
   { href: "/admin/users", label: "Users", icon: UsersIcon },
   { href: "/admin/email", label: "Email", icon: MailIcon },
@@ -26,7 +28,13 @@ const NAV = [
   { href: "/admin/audit", label: "Audit log", icon: ScrollTextIcon },
 ];
 
-export function AdminSidebar({ user }: { user: { name: string | null; email: string } }) {
+export function AdminSidebar({
+  user,
+  pendingRequests,
+}: {
+  user: { name: string | null; email: string };
+  pendingRequests: number;
+}) {
   const pathname = usePathname();
   return (
     <Sidebar collapsible="icon" variant="inset">
@@ -57,6 +65,9 @@ export function AdminSidebar({ user }: { user: { name: string | null; email: str
                     <item.icon />
                     <span>{item.label}</span>
                   </SidebarMenuButton>
+                  {item.href === "/admin/requests" && pendingRequests ? (
+                    <SidebarMenuBadge className="rounded-full bg-clay text-white">{pendingRequests}</SidebarMenuBadge>
+                  ) : null}
                 </SidebarMenuItem>
               );
             })}
@@ -65,7 +76,7 @@ export function AdminSidebar({ user }: { user: { name: string | null; email: str
         <SidebarGroup className="mt-auto">
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton tooltip="Back to workspace" render={<Link href="/" />}>
+              <SidebarMenuButton tooltip="Back to workspace" render={<Link href="/app" />}>
                 <ArrowLeftIcon />
                 <span>Back to workspace</span>
               </SidebarMenuButton>

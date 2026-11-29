@@ -21,7 +21,10 @@ export function TaskAttachments({
   userId,
   canManage,
   files,
+  canUpload,
 }: {
+  /** False for clients: they download task files but don't add them. */
+  canUpload: boolean;
   organizationId: string;
   projectId: string;
   taskId: string;
@@ -79,25 +82,35 @@ export function TaskAttachments({
       {files.length ? (
         <div className="flex flex-wrap gap-2">
           {files.map((f) => (
-            <FileChip key={f.id} file={f} onRemove={canManage || f.uploaded_by === userId ? () => remove(f) : undefined} />
+            <FileChip
+              key={f.id}
+              file={f}
+              onRemove={canManage || (canUpload && f.uploaded_by === userId) ? () => remove(f) : undefined}
+            />
           ))}
         </div>
       ) : null}
-      <input
-        ref={input}
-        type="file"
-        multiple
-        className="sr-only"
-        aria-label="Attach files"
-        onChange={(e) => {
-          if (e.target.files?.length) void upload(e.target.files);
-          e.target.value = "";
-        }}
-      />
-      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => input.current?.click()}>
-        <PaperclipIcon /> {busy ? "Uploading…" : "Attach files"}
-      </Button>
-      <span className="ml-2 text-xs text-muted-foreground">Up to 50 MB each.</span>
+      {canUpload ? (
+        <>
+          <input
+            ref={input}
+            type="file"
+            multiple
+            className="sr-only"
+            aria-label="Attach files"
+            onChange={(e) => {
+              if (e.target.files?.length) void upload(e.target.files);
+              e.target.value = "";
+            }}
+          />
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => input.current?.click()}>
+            <PaperclipIcon /> {busy ? "Uploading…" : "Attach files"}
+          </Button>
+          <span className="ml-2 text-xs text-muted-foreground">Up to 50 MB each.</span>
+        </>
+      ) : !files.length ? (
+        <p className="text-sm text-muted-foreground">No files.</p>
+      ) : null}
     </section>
   );
 }
