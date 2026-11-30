@@ -83,7 +83,7 @@ async function Messages({ params, children }: { params: Promise<{ orgSlug: strin
           />
         ) : null}
       </div>
-      <ConversationList orgBase={base} userId={user.id} conversations={conversations} showEmptyDirect={!org.isExternal} />
+      <ConversationList orgBase={base} organizationId={org.id} userId={user.id} conversations={conversations} showEmptyDirect={!org.isExternal} />
     </>
   );
 

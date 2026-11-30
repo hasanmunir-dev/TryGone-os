@@ -759,6 +759,50 @@ export type Database = {
           },
         ]
       }
+      conversation_states: {
+        Row: {
+          conversation_id: string
+          counted_from: string | null
+          delivered_at: string | null
+          muted_until: string | null
+          notify: Database["public"]["Enums"]["notify_level"]
+          organization_id: string
+          read_at: string | null
+          user_id: string
+          wrote_at: string | null
+        }
+        Insert: {
+          conversation_id: string
+          counted_from?: string | null
+          delivered_at?: string | null
+          muted_until?: string | null
+          notify?: Database["public"]["Enums"]["notify_level"]
+          organization_id: string
+          read_at?: string | null
+          user_id: string
+          wrote_at?: string | null
+        }
+        Update: {
+          conversation_id?: string
+          counted_from?: string | null
+          delivered_at?: string | null
+          muted_until?: string | null
+          notify?: Database["public"]["Enums"]["notify_level"]
+          organization_id?: string
+          read_at?: string | null
+          user_id?: string
+          wrote_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conversation_states_conversation_id_organization_id_fkey"
+            columns: ["conversation_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
       conversations: {
         Row: {
           archived_at: string | null
@@ -3393,6 +3437,56 @@ export type Database = {
         }
         Relationships: []
       }
+      profile_details: {
+        Row: {
+          address: string | null
+          city: string | null
+          country: string | null
+          created_at: string
+          date_of_birth: string | null
+          emergency_contact_name: string | null
+          emergency_contact_phone: string | null
+          emergency_contact_relation: string | null
+          gender: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          address?: string | null
+          city?: string | null
+          country?: string | null
+          created_at?: string
+          date_of_birth?: string | null
+          emergency_contact_name?: string | null
+          emergency_contact_phone?: string | null
+          emergency_contact_relation?: string | null
+          gender?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          address?: string | null
+          city?: string | null
+          country?: string | null
+          created_at?: string
+          date_of_birth?: string | null
+          emergency_contact_name?: string | null
+          emergency_contact_phone?: string | null
+          emergency_contact_relation?: string | null
+          gender?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_details_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_path: string | null
@@ -5125,6 +5219,37 @@ export type Database = {
         Returns: string
       }
       job_is_authorized: { Args: { p_job_id: string }; Returns: boolean }
+      conversation_receipts: {
+        Args: { p_conversation_id: string }
+        Returns: {
+          delivered_at: string | null
+          read_at: string | null
+          since: string | null
+          user_id: string | null
+        }[]
+      }
+      mark_chats_delivered: { Args: never; Returns: undefined }
+      mark_conversation_read: {
+        Args: { p_conversation_id: string; p_up_to: string }
+        Returns: undefined
+      }
+      my_chat_unread: {
+        Args: { p_organization_id: string }
+        Returns: {
+          conversation_id: string
+          mentions: number
+          muted: boolean
+          unread: number
+        }[]
+      }
+      set_conversation_notifications: {
+        Args: {
+          p_conversation_id: string
+          p_muted_until?: string
+          p_notify: Database["public"]["Enums"]["notify_level"]
+        }
+        Returns: undefined
+      }
       mark_all_notifications_read: {
         Args: { p_organization_id?: string }
         Returns: number

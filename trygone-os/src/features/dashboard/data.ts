@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getNames } from "@/features/members/directory";
 import { dateIn, safeTimeZone } from "@/features/hr/dates";
 import { getHolidays, getLeaveBalances } from "@/features/hr/queries";
+import { getUnread } from "@/features/messages/queries";
 
 // Everything the dashboards count. All reads use the signed-in user's client, so
 // row policies decide what each number covers. Each loader runs at most once per
@@ -226,8 +227,7 @@ export const getMyDaysThisMonth = cache(async (orgId: string, userId: string) =>
 });
 
 export const getUnreadMessages = cache(async (orgId: string) => {
-  const supabase = await createClient();
-  const rows = must(await supabase.rpc("my_unread_counts", { p_organization_id: orgId }));
+  const rows = await getUnread(orgId);
   return rows.reduce((sum, r) => sum + r.unread, 0);
 });
 

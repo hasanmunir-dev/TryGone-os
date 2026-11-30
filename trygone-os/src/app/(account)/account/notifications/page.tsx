@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
+import { DesktopNotificationSetting } from "@/features/account/components/device-settings";
 import { NotificationPreferences } from "@/features/account/components/notification-preferences";
 
 export const metadata: Metadata = { title: "Notification settings" };
@@ -10,8 +11,11 @@ export const metadata: Metadata = { title: "Notification settings" };
 export default function NotificationSettingsPage() {
   return (
     <>
-      <h1 className="mb-1 font-serif text-3xl">Notifications</h1>
-      <p className="mb-8 text-sm text-muted-foreground">Choose what reaches you in the app and by email. Changes save instantly.</p>
+      <h2 className="mb-1 font-serif text-2xl">Notifications</h2>
+      <p className="mb-6 text-sm text-muted-foreground">Choose what reaches you in the app and by email. Changes save instantly.</p>
+      <div className="mb-8">
+        <DesktopNotificationSetting />
+      </div>
       <Suspense fallback={<Skeleton className="h-[28rem] w-full" />}>
         <Preferences />
       </Suspense>

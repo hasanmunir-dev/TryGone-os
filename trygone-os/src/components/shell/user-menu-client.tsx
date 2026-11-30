@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import Link from "next/link";
 import { useTheme } from "next-themes";
-import { BellIcon, ChevronsUpDownIcon, LaptopIcon, LogOutIcon, MoonIcon, ShieldIcon, SunIcon, UserIcon } from "lucide-react";
+import { BellIcon, BriefcaseBusinessIcon, ChevronsUpDownIcon, LaptopIcon, LockIcon, LogOutIcon, MoonIcon, ShieldIcon, SunIcon, UserIcon } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { signOut } from "@/features/auth/actions";
 import { UserAvatar } from "./user-avatar";
 
-type MenuUser = { name: string | null; email: string };
+type MenuUser = { name: string | null; email: string; avatarPath: string | null };
 
 export function UserMenuClient({
   user,
@@ -42,7 +42,7 @@ export function UserMenuClient({
         <SidebarMenuButton size="lg" className="data-popup-open:bg-sidebar-accent" />
       }
     >
-      <UserAvatar name={user.name} email={user.email} />
+      <UserAvatar name={user.name} email={user.email} path={user.avatarPath} />
       <span className="grid flex-1 text-left text-sm leading-tight">
         <span className="truncate font-medium">{user.name ?? user.email}</span>
         <span className="truncate text-xs text-muted-foreground">{user.email}</span>
@@ -53,7 +53,7 @@ export function UserMenuClient({
     <DropdownMenuTrigger
       render={<Button variant="ghost" size={compact ? "icon" : "default"} className="rounded-full" aria-label="Account menu" />}
     >
-      <UserAvatar name={user.name} email={user.email} className="size-7" />
+      <UserAvatar name={user.name} email={user.email} path={user.avatarPath} className="size-7" />
     </DropdownMenuTrigger>
   );
 
@@ -72,8 +72,14 @@ export function UserMenuClient({
           <DropdownMenuItem render={<Link href="/account" />}>
             <UserIcon /> Profile
           </DropdownMenuItem>
+          <DropdownMenuItem render={<Link href="/account/work" />}>
+            <BriefcaseBusinessIcon /> My work
+          </DropdownMenuItem>
           <DropdownMenuItem render={<Link href="/account/notifications" />}>
             <BellIcon /> Notification settings
+          </DropdownMenuItem>
+          <DropdownMenuItem render={<Link href="/account/security" />}>
+            <LockIcon /> Password and security
           </DropdownMenuItem>
           {isPlatformAdmin ? (
             <DropdownMenuItem render={<Link href="/admin" />}>

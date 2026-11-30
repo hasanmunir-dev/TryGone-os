@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ConfirmButton } from "@/components/forms/confirm-button";
+import { DatePicker } from "@/components/forms/date-picker";
 import { Dropdown } from "@/components/forms/dropdown";
 import { Textarea } from "@/components/forms/native";
 import { useOptimisticAction } from "@/hooks/use-optimistic-action";
@@ -140,7 +141,7 @@ export function TaskFields({
 }) {
   const router = useRouter();
   // Changes show at once and fall back if the database refuses them.
-  const fields = useOptimisticAction({ statusId, priority, type, sprintId, assigneeIds, labelIds });
+  const fields = useOptimisticAction({ statusId, priority, type, sprintId, dueDate, assigneeIds, labelIds });
   const { value } = fields;
   const save = (patch: { statusId?: string; priority?: string; type?: string; sprintId?: string; dueDate?: string }) =>
     fields.change({ ...value, ...patch }, () => updateTask({ taskId, ...patch }));
@@ -206,15 +207,13 @@ export function TaskFields({
       </Field>
       <Field>
         <FieldLabel htmlFor="d-due">Due date</FieldLabel>
-        <Input
+        <DatePicker
           id="d-due"
-          type="date"
-          key={dueDate}
-          defaultValue={dueDate}
+          value={value.dueDate}
           disabled={disabled}
-          // Save when the field is left, not on every keystroke of the year.
-          onBlur={(e) => {
-            if (e.target.value !== dueDate) save({ dueDate: e.target.value });
+          placeholder="No due date"
+          onChange={(next) => {
+            if (next !== value.dueDate) save({ dueDate: next });
           }}
         />
       </Field>

@@ -10,6 +10,7 @@ export type DirectoryPerson = {
   isExternal: boolean;
   /** The member ID. Clients have none. */
   memberNumber: number | null;
+  avatarPath: string | null;
 };
 
 /**
@@ -26,7 +27,7 @@ export const getDirectory = cache(async (orgId: string): Promise<DirectoryPerson
   if (error) throw new Error(error.message);
   const { data: profiles, error: profileError } = await supabase
     .from("profiles")
-    .select("id, full_name, email")
+    .select("id, full_name, email, avatar_path")
     .in("id", (rows ?? []).map((r) => r.user_id));
   if (profileError) throw new Error(profileError.message);
   const byId = new Map((profiles ?? []).map((p) => [p.id, p]));
@@ -42,10 +43,20 @@ export const getDirectory = cache(async (orgId: string): Promise<DirectoryPerson
         roles: roles.map((x) => x.name).join(", "),
         isExternal: !roles.some((x) => !x.is_external),
         memberNumber: r.member_number,
+        avatarPath: profile?.avatar_path ?? null,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 });
+
+/** Pictures for any user ids the current user may see. */
+export async function getAvatars(ids: string[]) {
+  if (!ids.length) return new Map<string, string>();
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("profiles").select("id, avatar_path").in("id", ids);
+  if (error) throw new Error(error.message);
+  return new Map((data ?? []).flatMap((p) => (p.avatar_path ? [[p.id, p.avatar_path] as const] : [])));
+}
 
 /** Names for any user ids the current user may see. */
 export async function getNames(ids: (string | null)[]) {

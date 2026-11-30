@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/forms/date-picker";
 import { Dropdown } from "@/components/forms/dropdown";
 import { useServerAction } from "@/hooks/use-server-action";
 import { createTask } from "../actions";
@@ -98,7 +99,7 @@ export function NewTaskDialog({
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="t-due">Due date</FieldLabel>
-                  <Input id="t-due" type="date" value={values.dueDate} onChange={set("dueDate")} />
+                  <DatePicker id="t-due" value={values.dueDate} onChange={pick("dueDate")} />
                 </Field>
               </div>
               {canAssign ? (

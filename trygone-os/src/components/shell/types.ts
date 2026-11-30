@@ -15,4 +15,5 @@ export type ShellUser = {
   id: string;
   name: string | null;
   email: string;
+  avatarPath: string | null;
 };

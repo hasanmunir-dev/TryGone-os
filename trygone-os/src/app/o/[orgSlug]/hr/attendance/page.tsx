@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/forms/date-picker";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FormDialog } from "@/components/forms/form-dialog";
@@ -45,10 +45,12 @@ async function Attendance({ params, searchParams }: Props) {
   return (
     <div className="space-y-4">
       <form className="flex items-end gap-2">
-        <label className="text-sm">
-          <span className="mb-1 block font-medium">Date</span>
-          <Input type="date" name="date" defaultValue={date} key={date} />
-        </label>
+        <div className="text-sm">
+          <label htmlFor="attendance-date" className="mb-1 block font-medium">
+            Date
+          </label>
+          <DatePicker id="attendance-date" name="date" defaultValue={date} key={date} className="w-44" />
+        </div>
         <Button type="submit" variant="outline">
           Show
         </Button>

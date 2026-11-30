@@ -90,7 +90,8 @@ insert into task_comments (task_id, project_id, organization_id, author_id, body
 select t_assert((select count(*) from task_comments) = 2, 'staff see both');
 select t_as('00000000-0000-0000-0000-0000000000c1');
 select t_assert((select array_agg(body) from task_comments) = array['for you'], 'client sees one');
-select t_assert((select count(*) from notifications) = 0, 'no mention leak');
+select t_assert((select count(*) from notifications
+                  where type like '%mentioned' or body ~* 'secret|between us') = 0, 'no mention leak');
 
 -- TEST: a client cannot write an internal comment
 -- EXPECT ERROR: row-level security
@@ -108,7 +109,8 @@ insert into messages (conversation_id, organization_id, body) values (t_thread(f
 select t_as('00000000-0000-0000-0000-0000000000c1');
 select t_assert((select array_agg(body) from messages) = array['hello client'], 'client thread only');
 select t_assert((select count(*) from conversations) = 1, 'one thread visible');
-select t_assert((select count(*) from notifications) = 0, 'no mention leak');
+select t_assert((select count(*) from notifications
+                  where type like '%mentioned' or body ~* 'secret|between us') = 0, 'no mention leak');
 
 -- TEST: a client cannot post in the team thread
 -- EXPECT ERROR: row-level security

@@ -18,7 +18,19 @@ export type ConversationSummary = {
   isInternal: boolean;
   lastMessageAt: string | null;
   unread: number;
+  muted: boolean;
 };
+
+/** Unread messages per conversation. */
+export async function getUnread(organizationId: string) {
+  const supabase = await createClient();
+  const args = { p_organization_id: organizationId };
+  const counts = await supabase.rpc("my_chat_unread", args);
+  if (!counts.error) return counts.data;
+  // Before migration 20261201000100: member conversations only.
+  const older = await supabase.rpc("my_unread_counts", args);
+  return (older.data ?? []).map((u) => ({ ...u, muted: false }));
+}
 
 /** Every conversation the current user can read, with names and unread counts. */
 export const getConversations = cache(async (org: MyOrganization): Promise<ConversationSummary[]> => {
@@ -32,10 +44,10 @@ export const getConversations = cache(async (org: MyOrganization): Promise<Conve
       .eq("organization_id", org.id)
       .is("archived_at", null)
       .order("last_message_at", { ascending: false, nullsFirst: false }),
-    supabase.rpc("my_unread_counts", { p_organization_id: org.id }),
+    getUnread(org.id),
   ]);
   if (conversations.error) throw new Error(conversations.error.message);
-  const unreadById = new Map((unread.data ?? []).map((u) => [u.conversation_id, u.unread]));
+  const unreadById = new Map(unread.map((u) => [u.conversation_id, u]));
 
   const rows = conversations.data ?? [];
   // Names are only needed for direct messages and unnamed groups.
@@ -64,7 +76,8 @@ export const getConversations = cache(async (org: MyOrganization): Promise<Conve
       projectKey: c.is_project_thread ? (c.projects?.key ?? null) : null,
       isInternal: c.is_internal,
       lastMessageAt: c.last_message_at,
-      unread: unreadById.get(c.id) ?? 0,
+      unread: unreadById.get(c.id)?.unread ?? 0,
+      muted: unreadById.get(c.id)?.muted ?? false,
     };
   });
 });

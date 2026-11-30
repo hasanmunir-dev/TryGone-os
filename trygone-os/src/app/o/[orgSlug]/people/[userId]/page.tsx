@@ -5,11 +5,12 @@ import { Suspense } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { UserAvatar } from "@/components/shell/user-avatar";
 import { ProfileCertificates } from "@/features/certificates/components/profile-certificates";
 import { getEmployeeProfiles } from "@/features/hr/queries";
 import { getDirectory } from "@/features/members/directory";
-import { getDepartments } from "@/features/teams/queries";
-import { getInternalOrganization } from "@/lib/auth/dal";
+import { getDepartments, getTeams } from "@/features/teams/queries";
+import { getCurrentUser, getInternalOrganization } from "@/lib/auth/dal";
 import { can } from "@/lib/permissions/keys";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -29,10 +30,14 @@ export default function PersonPage({ params }: Props) {
 async function Person({ params }: Pick<Props, "params">) {
   const { orgSlug, userId } = await params;
   const org = await getInternalOrganization(orgSlug);
-  const directory = await getDirectory(org.id);
+  const [directory, me] = await Promise.all([getDirectory(org.id), getCurrentUser()]);
   const person = directory.find((p) => p.userId === userId && !p.isExternal);
   if (!person) notFound();
-  const [profiles, departments] = await Promise.all([getEmployeeProfiles(org.id), getDepartments(org.id)]);
+  const [profiles, departments, teams] = await Promise.all([
+    getEmployeeProfiles(org.id),
+    getDepartments(org.id),
+    getTeams(org.id),
+  ]);
   const profile = profiles.find((p) => p.user_id === userId);
 
   const details: [string, string | number | null | undefined][] = [
@@ -40,6 +45,7 @@ async function Person({ params }: Pick<Props, "params">) {
     ["Role", person.roles],
     ["Job title", profile?.job_title],
     ["Department", departments.find((d) => d.id === profile?.department_id)?.name],
+    ["Teams", teams.filter((t) => t.team_members.some((m) => m.user_id === userId)).map((t) => t.name).join(", ")],
   ];
 
   return (
@@ -49,15 +55,25 @@ async function Person({ params }: Pick<Props, "params">) {
       </Link>
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
-          <div>
-            <CardTitle className="font-serif text-2xl font-normal">{person.name}</CardTitle>
-            <CardDescription>{person.email}</CardDescription>
+          <div className="flex min-w-0 items-center gap-4">
+            <UserAvatar name={person.name} email={person.email} path={person.avatarPath} className="size-16" />
+            <div className="min-w-0">
+              <CardTitle className="font-serif text-2xl font-normal">{person.name}</CardTitle>
+              <CardDescription>{person.email}</CardDescription>
+            </div>
           </div>
-          {can(org, "hr.view") || can(org, "hr.manage") ? (
-            <Link href={`/o/${org.slug}/hr/employees/${userId}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-              HR record
-            </Link>
-          ) : null}
+          <div className="flex gap-2">
+            {userId === me.id ? (
+              <Link href="/account" className={buttonVariants({ size: "sm" })}>
+                Edit my profile
+              </Link>
+            ) : null}
+            {can(org, "hr.view") || can(org, "hr.manage") ? (
+              <Link href={`/o/${org.slug}/hr/employees/${userId}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                HR record
+              </Link>
+            ) : null}
+          </div>
         </CardHeader>
         <CardContent>
           <dl className="grid gap-3 sm:grid-cols-2">

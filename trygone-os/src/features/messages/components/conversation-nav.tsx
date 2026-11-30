@@ -2,10 +2,11 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { FolderKanbanIcon, HashIcon, LockIcon, UserIcon, UsersIcon } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { BellOffIcon, FolderKanbanIcon, HashIcon, LockIcon, UserIcon, UsersIcon } from "lucide-react";
 import { changedRecord, changedTable, useTopics } from "@/lib/realtime/topics";
 import { cn } from "@/lib/utils";
+import { useChatUnread } from "../chat-store";
 import type { ConversationSummary } from "../queries";
 
 /**
@@ -44,19 +45,20 @@ const MAX_LIVE = 80; // Realtime channels one browser tab keeps open
  */
 export function ConversationList({
   orgBase,
+  organizationId,
   userId,
   conversations,
   showEmptyDirect,
 }: {
   orgBase: string;
+  organizationId: string;
   userId: string;
   conversations: ConversationSummary[];
   showEmptyDirect: boolean;
 }) {
   const router = useRouter();
-  const pathname = usePathname();
-  const tab = useSearchParams().get("tab");
-  const current = tab ? `${pathname}?tab=${tab}` : pathname;
+  const current = usePathname();
+  const counts = useChatUnread(organizationId);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Messages that arrived since the server rendered this list.
   const [live, setLive] = useState(() => ({ source: conversations, arrived: new Map<string, { at: string; unread: number }>() }));
@@ -76,6 +78,7 @@ export function ConversationList({
       return;
     }
     if (table === "conversation_members" && event.event === "UPDATE") return; // read cursors
+    if (table === "conversation_states" || table === "chat") return; // ticks and alerts
     const row = changedRecord<{ conversation_id: string; author_id: string; created_at: string }>(event);
     if (table === "messages" && event.event === "INSERT" && row?.conversation_id && row.created_at) {
       const { conversation_id: id, created_at: at, author_id: author } = row;
@@ -91,7 +94,14 @@ export function ConversationList({
   const items = conversations
     .map((c) => {
       const news = live.source === conversations ? live.arrived.get(c.id) : undefined;
-      return news ? { ...c, lastMessageAt: news.at, unread: c.unread + news.unread } : c;
+      const known = counts?.get(c.id);
+      return {
+        ...c,
+        lastMessageAt: news?.at ?? c.lastMessageAt,
+        // The page's own count is newer than the one rendered with it.
+        unread: known?.unread ?? c.unread + (news?.unread ?? 0),
+        muted: known?.muted ?? c.muted,
+      };
     })
     .sort((a, b) => (b.lastMessageAt ?? "").localeCompare(a.lastMessageAt ?? ""));
   const member = items.filter((c) => c.isMember && !c.projectKey);
@@ -103,9 +113,7 @@ export function ConversationList({
         {list.length ? (
           <ul>
             {list.map((c) => {
-              const href = c.projectKey
-                ? `${orgBase}/projects/${c.projectKey}/discussion?tab=${c.isInternal ? "team" : "client"}`
-                : `${orgBase}/messages/${c.id}`;
+              const href = `${orgBase}/messages/${c.id}`;
               const Icon = c.projectKey
                 ? FolderKanbanIcon
                 : c.kind === "channel"
@@ -130,11 +138,19 @@ export function ConversationList({
                   >
                     <Icon className="size-3.5 shrink-0 text-muted-foreground" />
                     <span className="truncate">{c.title}</span>
-                    {unread > 0 ? (
-                      <span className="ml-auto rounded-full bg-clay px-1.5 text-[0.65rem] leading-4 text-white">
-                        {unread > 99 ? "99+" : unread}
-                      </span>
-                    ) : null}
+                    <span className="ml-auto flex shrink-0 items-center gap-1.5">
+                      {c.muted ? <BellOffIcon role="img" aria-label="Muted" className="size-3 text-muted-foreground" /> : null}
+                      {unread > 0 ? (
+                        <span
+                          className={cn(
+                            "rounded-full px-1.5 text-[0.65rem] leading-4 text-white",
+                            c.muted ? "bg-muted-foreground" : "bg-clay",
+                          )}
+                        >
+                          {unread > 99 ? "99+" : unread}
+                        </span>
+                      ) : null}
+                    </span>
                   </Link>
                 </li>
               );

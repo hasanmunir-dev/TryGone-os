@@ -65,7 +65,7 @@ export async function getMembers(orgId: string) {
   if (error) throw new Error(error.message);
 
   const ids = (memberships ?? []).map((m) => m.user_id);
-  const { data: profiles, error: profileError } = await supabase.from("profiles").select("id, full_name, email").in("id", ids);
+  const { data: profiles, error: profileError } = await supabase.from("profiles").select("id, full_name, email, avatar_path").in("id", ids);
   if (profileError) throw new Error(profileError.message);
   const byId = new Map((profiles ?? []).map((p) => [p.id, p]));
 
@@ -78,6 +78,7 @@ export async function getMembers(orgId: string) {
     roleIds: m.membership_roles.map((r) => r.role_id),
     name: byId.get(m.user_id)?.full_name ?? null,
     email: byId.get(m.user_id)?.email ?? "",
+    avatarPath: byId.get(m.user_id)?.avatar_path ?? null,
   }));
 }
 

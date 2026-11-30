@@ -26,7 +26,13 @@ export function DueDate({ dueAt, done }: { dueAt: string | null; done?: boolean 
   );
 }
 
-export function AssigneeStack({ ids, people }: { ids: string[]; people: { userId: string; name: string; email: string }[] }) {
+export function AssigneeStack({
+  ids,
+  people,
+}: {
+  ids: string[];
+  people: { userId: string; name: string; email: string; avatarPath?: string | null }[];
+}) {
   if (!ids.length) return null;
   const byId = new Map(people.map((p) => [p.userId, p]));
   return (
@@ -36,6 +42,7 @@ export function AssigneeStack({ ids, people }: { ids: string[]; people: { userId
           key={id}
           name={byId.get(id)?.name ?? "?"}
           email={byId.get(id)?.email ?? "?"}
+          path={byId.get(id)?.avatarPath}
           className="size-6 ring-2 ring-card"
         />
       ))}

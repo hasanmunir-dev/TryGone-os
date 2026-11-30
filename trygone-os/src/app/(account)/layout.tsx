@@ -6,6 +6,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { RefreshButton } from "@/components/shell/refresh-button";
 import { UserMenu } from "@/components/shell/user-menu";
 import { NotificationsBell } from "@/components/shell/notifications-bell";
+import { AccountTabs } from "@/features/account/components/account-tabs";
+import { ProfileSummary } from "@/features/account/components/profile-summary";
 import { getCurrentUser } from "@/lib/auth/dal";
 
 async function AccountBell() {
@@ -33,15 +35,13 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
           </Suspense>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-2xl px-4 py-10">
-        <nav className="mb-8 flex gap-1 border-b text-sm">
-          <Link href="/account" className="-mb-px border-b-2 border-transparent px-3 py-2 hover:border-line-strong">
-            Profile
-          </Link>
-          <Link href="/account/notifications" className="-mb-px border-b-2 border-transparent px-3 py-2 hover:border-line-strong">
-            Notifications
-          </Link>
-        </nav>
+      <main className="mx-auto w-full max-w-3xl px-4 py-8">
+        <Suspense fallback={<Skeleton className="mb-6 h-44 w-full" />}>
+          <ProfileSummary />
+        </Suspense>
+        <Suspense fallback={<Skeleton className="mb-8 h-9 w-full" />}>
+          <AccountTabs />
+        </Suspense>
         {children}
       </main>
     </div>

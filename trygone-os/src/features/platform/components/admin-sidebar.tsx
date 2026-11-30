@@ -32,7 +32,7 @@ export function AdminSidebar({
   user,
   pendingRequests,
 }: {
-  user: { name: string | null; email: string };
+  user: { name: string | null; email: string; avatarPath: string | null };
   pendingRequests: number;
 }) {
   const pathname = usePathname();

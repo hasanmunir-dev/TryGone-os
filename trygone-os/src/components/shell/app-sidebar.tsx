@@ -15,6 +15,7 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar";
 import { NAV } from "./nav";
+import { MessagesBadge } from "./messages-badge";
 import { OrgSwitcher } from "./org-switcher";
 import { UserMenuClient } from "./user-menu-client";
 import type { ShellOrg, ShellUser } from "./types";
@@ -63,6 +64,7 @@ export function AppSidebar({
                         <Icon />
                         <span>{item.label}</span>
                       </SidebarMenuButton>
+                      {item.href === "/messages" ? <MessagesBadge organizationId={org.id} /> : null}
                     </SidebarMenuItem>
                   );
                 })}
@@ -74,7 +76,7 @@ export function AppSidebar({
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <UserMenuClient inSidebar isPlatformAdmin={isPlatformAdmin} user={{ name: user.name, email: user.email }} />
+            <UserMenuClient inSidebar isPlatformAdmin={isPlatformAdmin} user={user} />
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>

@@ -9,7 +9,7 @@ export async function UserMenu({ compact = false }: { compact?: boolean }) {
     <UserMenuClient
       compact={compact}
       isPlatformAdmin={await showPlatformAdminLink(user.id)}
-      user={{ name: user.displayName ?? user.fullName, email: user.email }}
+      user={{ name: user.displayName ?? user.fullName, email: user.email, avatarPath: user.avatarPath }}
     />
   );
 }

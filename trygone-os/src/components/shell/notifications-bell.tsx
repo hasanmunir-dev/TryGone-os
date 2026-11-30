@@ -7,6 +7,7 @@ import { BellIcon, BellOffIcon, BellRingIcon, CheckCheckIcon } from "lucide-reac
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useChatAlerts } from "@/features/messages/use-chat-alerts";
 import { changedRecord, changedTable, useTopics } from "@/lib/realtime/topics";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -142,12 +143,16 @@ function LiveNotificationsBell({ userId, organizationId }: Props) {
     }
   };
 
+  const chatAlerts = useChatAlerts(userId);
+
   useTopics([`user:${userId}`], (_topic, message) => {
     if (changedTable(message) && changedTable(message) !== "notifications") return;
     queryClient.invalidateQueries({ queryKey });
     if (message.event !== "INSERT") return;
-    const record = changedRecord<Notification_>(message);
+    const record = changedRecord<Notification_ & { type: string }>(message);
     if (!record?.id || !record.title) return;
+    // Messages raise their own alert, one for each; don't say it twice.
+    if (record.type?.startsWith("message.") && chatAlerts()) return;
     toast(record.title, { description: record.body ?? undefined });
     const { id, title, body, link } = record;
     showDesktopNotification({ id, title, body, onClick: () => openNotification({ id, link }) });

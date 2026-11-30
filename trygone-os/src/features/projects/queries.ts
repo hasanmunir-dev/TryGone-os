@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { notFound } from "next/navigation";
+import { getAvatars } from "@/features/members/directory";
 import { getCurrentUser, getOrganization } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 
@@ -50,18 +51,27 @@ export const getProject = cache(async (orgSlug: string, projectKey: string) => {
   return { org, project, canWrite: access === "write" || access === "manage", canManage: access === "manage" };
 });
 
-export type Person = { userId: string; name: string; email: string; access: string; isExternal: boolean };
+export type Person = {
+  userId: string;
+  name: string;
+  email: string;
+  access: string;
+  isExternal: boolean;
+  avatarPath: string | null;
+};
 
 /** Everyone working on the project: members, role grants, team and lead. */
 export const getProjectPeople = cache(async (projectId: string): Promise<Person[]> => {
   const supabase = await createClient();
   const rows = must(await supabase.rpc("project_people", { p_project_id: projectId }));
+  const avatars = await getAvatars((rows ?? []).map((p) => p.user_id));
   return (rows ?? []).map((p) => ({
     userId: p.user_id,
     name: p.full_name || p.email,
     email: p.email,
     access: p.access,
     isExternal: p.is_external,
+    avatarPath: avatars.get(p.user_id) ?? null,
   }));
 });
 
@@ -172,7 +182,7 @@ export async function getTask(projectId: string, number: number) {
       : Promise.resolve({ data: null, error: null }),
     supabase
       .from("task_attachments")
-      .select("id, storage_path, file_name, size_bytes, uploaded_by")
+      .select("id, storage_path, file_name, mime_type, size_bytes, uploaded_by")
       .eq("task_id", task.id)
       .order("created_at"),
   ]);
@@ -198,6 +208,7 @@ export async function getTask(projectId: string, number: number) {
     parent: must(parent),
     files: must(files) ?? [],
     names: await getNames([...new Set(ids)]),
+    avatars: await getAvatars([...new Set(ids)]),
   };
 }
 

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/forms/date-picker";
 import { Dropdown } from "@/components/forms/dropdown";
 import { Textarea } from "@/components/forms/native";
 import { useServerAction } from "@/hooks/use-server-action";
@@ -169,6 +170,8 @@ export function FormDialog({
                     <FieldLabel htmlFor={fieldId}>{f.label}</FieldLabel>
                     {f.type === "textarea" ? (
                       <Textarea {...common} placeholder={f.placeholder} maxLength={f.maxLength} className="min-h-28" />
+                    ) : f.type === "date" ? (
+                      <DatePicker id={fieldId} value={String(value ?? "")} onChange={(next) => set(f.name, next)} />
                     ) : f.type === "select" ? (
                       <Dropdown
                         id={fieldId}

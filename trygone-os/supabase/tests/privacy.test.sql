@@ -133,8 +133,9 @@ select t_assert((select count(*) from profiles where id = '00000000-0000-0000-00
 -- TEST: notifications to a client do not name the person
 select t_as('00000000-0000-0000-0000-0000000000c1');
 set local role authenticated;
-select t_assert((select count(*) from notifications) = 1, 'mentioned');
-select t_assert((select actor_id from notifications) is null, 'no actor');
+select t_assert((select count(*) from notifications where type like '%mentioned') = 1, 'mentioned');
+select t_assert((select count(actor_id) from notifications) = 0, 'no actor');
+select t_assert(not exists (select 1 from notifications where title || ' ' || coalesce(body, '') ~* 'staff@|owner@|admin@|Olivia|Sam Staff|Ada Admin'), 'no staff names');
 reset role;
 select t_assert((select variables ->> 'actor_name' from email_outbox where to_email = 'client@customer.com') = 'Acme team', 'team name');
 

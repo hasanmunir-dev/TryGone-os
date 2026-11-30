@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 // Who may join a topic is decided by RLS on realtime.messages.
 
 export type TopicEvent = {
-  /** INSERT, UPDATE, DELETE for database changes, or "task" for progress. */
+  /** INSERT, UPDATE, DELETE for database changes, "task" for progress, "chat" for a new message. */
   event: string;
   payload: unknown;
 };
@@ -17,7 +17,7 @@ export type TopicEvent = {
 type Listener = (message: TopicEvent) => void;
 type Entry = { listeners: Set<Listener>; channel: RealtimeChannel | null; closing?: ReturnType<typeof setTimeout> };
 
-const EVENTS = ["INSERT", "UPDATE", "DELETE", "task"];
+const EVENTS = ["INSERT", "UPDATE", "DELETE", "task", "chat"];
 const topics = new Map<string, Entry>();
 /** Channels still shutting down: the same topic can't be opened until they're gone. */
 const leaving = new Map<string, Promise<unknown>>();

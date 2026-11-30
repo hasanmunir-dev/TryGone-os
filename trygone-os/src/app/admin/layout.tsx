@@ -36,7 +36,10 @@ async function AdminShell({ children }: { children: ReactNode }) {
   const [user, pendingRequests, cookieStore] = await Promise.all([getCurrentUser(), countPendingRequests(), cookies()]);
   return (
     <SidebarProvider defaultWidth={Number(cookieStore.get("sidebar_width")?.value) || null}>
-      <AdminSidebar user={{ name: user.displayName ?? user.fullName, email: user.email }} pendingRequests={pendingRequests} />
+      <AdminSidebar
+        user={{ name: user.displayName ?? user.fullName, email: user.email, avatarPath: user.avatarPath }}
+        pendingRequests={pendingRequests}
+      />
       <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/85 px-3 backdrop-blur sm:px-4">
           <SidebarTrigger className="-ml-1" />

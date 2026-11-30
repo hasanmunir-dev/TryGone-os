@@ -54,7 +54,7 @@ async function OrganizationShell({ params, children }: { params: Promise<{ orgSl
         org={toShell(current)}
         orgs={(orgs.some((o) => o.id === current.id) ? orgs : [...orgs, current]).map(toShell)}
         isPlatformAdmin={isPlatformAdmin}
-        user={{ id: user.id, name: user.displayName ?? user.fullName, email: user.email }}
+        user={{ id: user.id, name: user.displayName ?? user.fullName, email: user.email, avatarPath: user.avatarPath }}
       />
       <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/85 px-3 backdrop-blur sm:px-4">

@@ -6,6 +6,8 @@ import { PlusIcon } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FormDialog } from "@/components/forms/form-dialog";
+import { UserAvatar } from "@/components/shell/user-avatar";
+import { PersonalDetailsCard } from "@/features/account/components/personal-details-card";
 import { ProfileCertificates } from "@/features/certificates/components/profile-certificates";
 import { addEmploymentRecord, saveEmployeeProfile } from "@/features/hr/actions";
 import { EMPLOYMENT_TYPES, label, options, RECORD_KINDS, SALARY_PERIODS } from "@/features/hr/meta";
@@ -64,11 +66,14 @@ async function Employee({ params }: Pick<Props, "params">) {
       </Link>
       <Card>
         <CardHeader className="flex flex-row items-start justify-between gap-3">
-          <div>
-            <CardTitle className="font-serif text-2xl font-normal">{person.name}</CardTitle>
-            <CardDescription>
-              {person.email} · {person.roles}
-            </CardDescription>
+          <div className="flex min-w-0 items-center gap-4">
+            <UserAvatar name={person.name} email={person.email} path={person.avatarPath} className="size-16" />
+            <div className="min-w-0">
+              <CardTitle className="font-serif text-2xl font-normal">{person.name}</CardTitle>
+              <CardDescription>
+                {person.email} · {person.roles}
+              </CardDescription>
+            </div>
           </div>
           {canEdit ? (
             <FormDialog
@@ -125,6 +130,8 @@ async function Employee({ params }: Pick<Props, "params">) {
           </dl>
         </CardContent>
       </Card>
+
+      {can(org, "hr.view") ? <PersonalDetailsCard userId={userId} /> : null}
 
       <ProfileCertificates org={org} userId={userId} memberNumber={person.memberNumber} />
 

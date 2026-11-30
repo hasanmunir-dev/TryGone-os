@@ -58,7 +58,7 @@ async function Task({ params }: Pick<Props, "params">) {
   const { orgSlug, projectKey, number } = await params;
   if (!/^\d{1,9}$/.test(number)) notFound();
   const { org, project, canWrite, canManage } = await getProject(orgSlug, projectKey);
-  const [{ task, subtasks, comments, activity, parent, files, names }, statuses, everyone, user, sprints, labels] =
+  const [{ task, subtasks, comments, activity, parent, files, names, avatars }, statuses, everyone, user, sprints, labels] =
     await Promise.all([
       getTask(project.id, Number(number)),
       getStatuses(project.id),
@@ -148,7 +148,8 @@ async function Task({ params }: Pick<Props, "params">) {
                   const name = authorName(c.author_id);
                   return (
                     <li key={c.id} id={`comment-${c.id}`} className="flex gap-3">
-                      <UserAvatar name={name} email={name} />
+                      {/* Clients see staff as the team, without their pictures. */}
+                      <UserAvatar name={name} email={name} path={name === names.get(c.author_id) ? avatars.get(c.author_id) : null} />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-x-2 text-sm">
                           <span className="font-medium">{name}</span>

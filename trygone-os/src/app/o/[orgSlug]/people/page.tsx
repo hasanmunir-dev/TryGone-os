@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/shell/page-header";
+import { UserAvatar } from "@/components/shell/user-avatar";
 import { InviteForm } from "@/features/members/components/invite-form";
 import { InvitationActions, MemberRoleSelect, RemoveMemberButton } from "@/features/members/components/member-controls";
 import { getManagedProjects, getMembers, getPendingInvitations, getRoleOptions } from "@/features/members/queries";
@@ -118,22 +119,27 @@ async function People({ params, searchParams }: PageProps<"/o/[orgSlug]/people">
                 {members.map((m) => (
                   <TableRow key={m.membershipId}>
                     <TableCell>
-                      <div className="font-medium">
-                        {m.status === "active" && m.memberNumber !== null ? (
-                          <Link href={`/o/${org.slug}/people/${m.userId}`} className="hover:underline">
-                            {m.name ?? m.email}
-                          </Link>
-                        ) : (
-                          (m.name ?? m.email)
-                        )}
-                        {m.userId === user.id ? <span className="text-muted-foreground"> (you)</span> : null}
-                        {m.status !== "active" ? (
-                          <Badge variant="outline" className="ml-2 capitalize">
-                            {m.status}
-                          </Badge>
-                        ) : null}
+                      <div className="flex items-center gap-3">
+                        <UserAvatar name={m.name} email={m.email} path={m.avatarPath} />
+                        <div className="min-w-0">
+                          <div className="font-medium">
+                            {m.status === "active" && m.memberNumber !== null ? (
+                              <Link href={`/o/${org.slug}/people/${m.userId}`} className="hover:underline">
+                                {m.name ?? m.email}
+                              </Link>
+                            ) : (
+                              (m.name ?? m.email)
+                            )}
+                            {m.userId === user.id ? <span className="text-muted-foreground"> (you)</span> : null}
+                            {m.status !== "active" ? (
+                              <Badge variant="outline" className="ml-2 capitalize">
+                                {m.status}
+                              </Badge>
+                            ) : null}
+                          </div>
+                          {m.name ? <div className="text-xs text-muted-foreground">{m.email}</div> : null}
+                        </div>
                       </div>
-                      {m.name ? <div className="text-xs text-muted-foreground">{m.email}</div> : null}
                     </TableCell>
                     <TableCell className="tabular-nums">{m.memberNumber ?? "—"}</TableCell>
                     <TableCell>

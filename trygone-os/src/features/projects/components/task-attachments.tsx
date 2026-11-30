@@ -5,9 +5,19 @@ import { useRouter } from "next/navigation";
 import { PaperclipIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { FileChip, type AttachedFile } from "@/components/files/file-chip";
+import { Attachments } from "@/components/files/attachments";
+import { rememberUpload } from "@/components/files/file-data";
 import { createClient } from "@/lib/supabase/client";
 import { removeOrgFiles, uploadOrgFile } from "@/lib/files";
+
+type TaskFile = {
+  id: string;
+  storage_path: string;
+  file_name: string;
+  mime_type: string | null;
+  size_bytes: number | null;
+  uploaded_by: string | null;
+};
 
 /**
  * Task files go straight from the browser to storage; policies allow anyone
@@ -30,7 +40,7 @@ export function TaskAttachments({
   taskId: string;
   userId: string;
   canManage: boolean;
-  files: (AttachedFile & { uploaded_by: string | null })[];
+  files: TaskFile[];
 }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -42,6 +52,7 @@ export function TaskAttachments({
     for (const file of Array.from(list)) {
       try {
         const path = await uploadOrgFile(supabase, `${organizationId}/tasks/${taskId}`, file);
+        rememberUpload(path, file);
         const { error } = await supabase.from("task_attachments").insert({
           task_id: taskId,
           project_id: projectId,
@@ -64,7 +75,7 @@ export function TaskAttachments({
     router.refresh();
   }
 
-  async function remove(file: AttachedFile) {
+  async function remove(file: TaskFile) {
     if (!window.confirm(`Delete ${file.file_name}?`)) return;
     const supabase = createClient();
     const { data, error } = await supabase.from("task_attachments").delete().eq("id", file.id).select("id");
@@ -79,17 +90,15 @@ export function TaskAttachments({
   return (
     <section className="space-y-2">
       <h3 className="font-serif text-xl">Files</h3>
-      {files.length ? (
-        <div className="flex flex-wrap gap-2">
-          {files.map((f) => (
-            <FileChip
-              key={f.id}
-              file={f}
-              onRemove={canManage || (canUpload && f.uploaded_by === userId) ? () => remove(f) : undefined}
-            />
-          ))}
-        </div>
-      ) : null}
+      <Attachments
+        variant="grid"
+        files={files.map((f) => ({ id: f.id, path: f.storage_path, name: f.file_name, mime: f.mime_type, size: f.size_bytes }))}
+        canRemove={(shown) => canManage || (canUpload && files.some((f) => f.id === shown.id && f.uploaded_by === userId))}
+        onRemove={(shown) => {
+          const file = files.find((f) => f.id === shown.id);
+          if (file) void remove(file);
+        }}
+      />
       {canUpload ? (
         <>
           <input

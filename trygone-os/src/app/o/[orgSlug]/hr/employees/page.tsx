@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { UserAvatar } from "@/components/shell/user-avatar";
 import { EMPLOYMENT_TYPES } from "@/features/hr/meta";
 import { getEmployeeProfiles, getHrContext } from "@/features/hr/queries";
 import { getDirectory } from "@/features/members/directory";
@@ -56,10 +57,15 @@ async function Employees({ params }: Pick<Props, "params">) {
               return (
                 <TableRow key={p.userId}>
                   <TableCell>
-                    <Link href={`/o/${org.slug}/hr/employees/${p.userId}`} className="font-medium hover:underline">
-                      {p.name}
-                    </Link>
-                    <div className="text-xs text-muted-foreground">{p.email}</div>
+                    <div className="flex items-center gap-3">
+                      <UserAvatar name={p.name} email={p.email} path={p.avatarPath} />
+                      <div className="min-w-0">
+                        <Link href={`/o/${org.slug}/hr/employees/${p.userId}`} className="font-medium hover:underline">
+                          {p.name}
+                        </Link>
+                        <div className="text-xs text-muted-foreground">{p.email}</div>
+                      </div>
+                    </div>
                   </TableCell>
                   <TableCell className="tabular-nums">{p.memberNumber ?? "—"}</TableCell>
                   <TableCell>{profile?.job_title ?? "—"}</TableCell>
