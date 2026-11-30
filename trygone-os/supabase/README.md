@@ -29,6 +29,8 @@ Run on the **staging** project first, then production. Paste each file into Supa
 | 21 | `20261129000600_client_view_requests.sql` | clients view and comment only, access requests, one organization per person |
 | 22 | `20261129000700_conversation_creator.sql` | whoever creates a channel or group owns it |
 | 23 | `20261129000800_one_org_progress_logos.sql` | one organization per account, live progress for clients, organization logos |
+| 24 | `20261130000100_certificates_member_ids.sql` | member IDs, certificates saved to Google Drive, public verification. **Required by the current app code.** |
+| 25 | `20261130000200_certificate_templates.sql` | certificate templates per organization. **Required by the current app code.** |
 
 After applying, `node scripts/check-schema.mjs` compares the live database with these files (read-only).
 
@@ -63,6 +65,8 @@ node supabase/tests/run.mjs supabase/migrations supabase/tests/features.test.sql
 node supabase/tests/run.mjs supabase/migrations supabase/tests/privacy.test.sql
 node supabase/tests/run.mjs supabase/migrations supabase/tests/hardening.test.sql
 node supabase/tests/run.mjs supabase/migrations supabase/tests/requests.test.sql
+node supabase/tests/run.mjs supabase/migrations supabase/tests/tenancy.test.sql
+node supabase/tests/run.mjs supabase/migrations supabase/tests/certificates.test.sql
 ```
 
 Run each suite in its own process (each has its own fixtures). A block starting `-- TEST: name` runs in its own transaction; `-- EXPECT ERROR: text` makes the block pass only if it fails with that text.

@@ -8,6 +8,8 @@ export type DirectoryPerson = {
   email: string;
   roles: string;
   isExternal: boolean;
+  /** The member ID. Clients have none. */
+  memberNumber: number | null;
 };
 
 /**
@@ -18,7 +20,7 @@ export const getDirectory = cache(async (orgId: string): Promise<DirectoryPerson
   const supabase = await createClient();
   const { data: rows, error } = await supabase
     .from("organization_memberships")
-    .select("user_id, membership_roles(roles(name, is_external))")
+    .select("user_id, member_number, membership_roles(roles(name, is_external))")
     .eq("organization_id", orgId)
     .eq("status", "active");
   if (error) throw new Error(error.message);
@@ -39,6 +41,7 @@ export const getDirectory = cache(async (orgId: string): Promise<DirectoryPerson
         email: profile?.email ?? "",
         roles: roles.map((x) => x.name).join(", "),
         isExternal: !roles.some((x) => !x.is_external),
+        memberNumber: r.member_number,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));

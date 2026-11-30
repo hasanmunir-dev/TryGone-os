@@ -1,4 +1,5 @@
 import {
+  AwardIcon,
   BriefcaseBusinessIcon,
   Users2Icon,
   FolderKanbanIcon,
@@ -36,6 +37,7 @@ export const NAV: NavSection[] = [
       { label: "Projects", href: "/projects", icon: FolderKanbanIcon, client: true },
       { label: "My tasks", href: "/tasks", icon: ListChecksIcon },
       { label: "Messages", href: "/messages", icon: MessagesSquareIcon, client: true },
+      { label: "Certificates", href: "/certificates", icon: AwardIcon },
     ],
   },
   {
@@ -75,4 +77,8 @@ export const SEGMENT_LABELS: Record<string, string> = {
   employees: "Employees",
   reviews: "Reviews",
   sprints: "Sprints",
+  certificates: "Certificates",
+  new: "Generate",
+  templates: "Templates",
+  add: "Add",
 };

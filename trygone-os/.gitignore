@@ -44,5 +44,8 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# certificate design source: it embeds a real signature image
+/certificate.html
+
 # supabase cli local state
 supabase/.temp/

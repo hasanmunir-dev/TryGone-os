@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -107,6 +108,7 @@ async function People({ params, searchParams }: PageProps<"/o/[orgSlug]/people">
               <TableHeader>
                 <TableRow>
                   <TableHead>Person</TableHead>
+                  <TableHead>ID</TableHead>
                   <TableHead>Role</TableHead>
                   <TableHead>Joined</TableHead>
                   <TableHead />
@@ -117,7 +119,13 @@ async function People({ params, searchParams }: PageProps<"/o/[orgSlug]/people">
                   <TableRow key={m.membershipId}>
                     <TableCell>
                       <div className="font-medium">
-                        {m.name ?? m.email}
+                        {m.status === "active" && m.memberNumber !== null ? (
+                          <Link href={`/o/${org.slug}/people/${m.userId}`} className="hover:underline">
+                            {m.name ?? m.email}
+                          </Link>
+                        ) : (
+                          (m.name ?? m.email)
+                        )}
                         {m.userId === user.id ? <span className="text-muted-foreground"> (you)</span> : null}
                         {m.status !== "active" ? (
                           <Badge variant="outline" className="ml-2 capitalize">
@@ -127,6 +135,7 @@ async function People({ params, searchParams }: PageProps<"/o/[orgSlug]/people">
                       </div>
                       {m.name ? <div className="text-xs text-muted-foreground">{m.email}</div> : null}
                     </TableCell>
+                    <TableCell className="tabular-nums">{m.memberNumber ?? "—"}</TableCell>
                     <TableCell>
                       {can(org, "roles.assign") && m.status === "active" && m.userId !== user.id ? (
                         <MemberRoleSelect

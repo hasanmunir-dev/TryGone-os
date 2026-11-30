@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRightIcon } from "lucide-react";
+import { VerifyForm } from "@/features/certificates/components/verify-form";
 import { BoardIllustration, CallToAction, Eyebrow, HeroActions, MODULES } from "@/features/marketing/content";
 
 export const metadata: Metadata = {
@@ -69,6 +70,19 @@ export default function HomePage() {
             </li>
           ))}
         </ol>
+      </section>
+
+      <section className="border-t bg-card">
+        <div className="container-page section-y space-y-6">
+          <div className="max-w-2xl space-y-3">
+            <Eyebrow>Certificate verification</Eyebrow>
+            <h2 className="text-title">Check a certificate</h2>
+            <p className="text-muted-foreground">
+              Enter its certificate ID to confirm it is genuine, then view or download it.
+            </p>
+          </div>
+          <VerifyForm />
+        </div>
       </section>
 
       <CallToAction />

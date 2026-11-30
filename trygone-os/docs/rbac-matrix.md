@@ -54,7 +54,7 @@ Legend: ● granted · — not granted. **Owner** has `grants_all` (every curren
 Notes:
 - **Administrators cannot see finance or HR data**, including finance/HR rows in the audit log. The CEO (Owner) and CFO (Finance manager) can.
 - "C-level" is a title (`employee_profiles.executive_title`) plus roles; give a CEO the Owner role and a CFO Finance manager (plus Admin if they also run the workspace).
-- Every active member, whatever their roles, can: read the member directory and teams, read published programs/courses/workshops, use public channels, keep personal todos, request leave, record their own attendance, and see their own HR records, enrollments, submissions, published evaluations and certificates.
+- Every active member, whatever their roles, can: read the member directory and teams, read published programs/courses/workshops, use public channels, keep personal todos, request leave, record their own attendance, and see their own HR records, enrollments, submissions, published evaluations and certificates. Members who aren't clients also see colleagues' published certificates on their profiles. Anyone with a certificate ID can verify it publicly. Certificate templates are visible only inside their organization, to holders of `certificates.issue` or `org.manage`; adding and changing them needs `org.manage`.
 
 ### Client (external role)
 

@@ -1,0 +1,69 @@
+<!doctype html>
+<!--
+  Sample certificate template (A4 landscape: 1123 x 794 px).
+
+  Upload it under Certificates > Templates, or use it as a starting point.
+
+  Rules
+  - The page itself is the certificate. Design it at the chosen page size.
+  - {{recipient_name}} and {{certificate_id}} are required.
+  - {{member_id}} and {{organization_logo}} are filled in automatically.
+  - Any other {{name}} becomes a field you fill in when generating.
+  - Put a picture variable in an image address: <img src="{{signature}}">.
+  - Write the styles in this file. Scripts don't run.
+  - Embed your own pictures (data: URLs). Google Fonts links work.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Certificate template</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,700;1,500&family=Inter:wght@400;600&display=swap"
+    />
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { width: 1123px; height: 794px; font-family: Inter, sans-serif; color: #1f2933; background: #fffdf8; }
+      .sheet { position: relative; width: 1123px; height: 794px; padding: 64px 90px; text-align: center; }
+      .border { position: absolute; inset: 28px; border: 3px solid #1f4e79; outline: 1px solid #1f4e79; outline-offset: 7px; }
+      .logo { height: 64px; max-width: 260px; object-fit: contain; }
+      .organization { margin-top: 10px; font-size: 14px; letter-spacing: 4px; text-transform: uppercase; color: #52606d; }
+      h1 { margin-top: 34px; font-family: Lora, serif; font-size: 44px; color: #1f4e79; }
+      .lead { margin-top: 22px; font-size: 15px; color: #52606d; }
+      .name { margin: 14px auto 0; max-width: 840px; padding-bottom: 8px; border-bottom: 2px solid #c9a227;
+              font-family: Lora, serif; font-style: italic; font-size: 42px; }
+      .program { margin-top: 10px; font-size: 22px; font-weight: 600; }
+      .message { margin: 16px auto 0; max-width: 720px; font-size: 14px; line-height: 1.6; color: #52606d; }
+      .bottom { position: absolute; left: 110px; right: 110px; bottom: 76px; display: flex;
+                justify-content: space-between; align-items: flex-end; font-size: 13px; }
+      .column { width: 250px; }
+      .signature { display: block; height: 56px; max-width: 220px; margin: 0 auto; object-fit: contain; }
+      .line { margin-top: 6px; padding-top: 8px; border-top: 1px solid #1f2933; }
+      .line strong { display: block; }
+      .id { position: absolute; left: 0; right: 0; bottom: 46px; font-size: 11px; letter-spacing: 1px; color: #52606d; }
+    </style>
+  </head>
+  <body>
+    <div class="sheet">
+      <div class="border"></div>
+      <img class="logo" src="{{organization_logo}}" alt="" />
+      <p class="organization">{{organization_name}}</p>
+      <h1>Certificate of Achievement</h1>
+      <p class="lead">This certificate is presented to</p>
+      <p class="name">{{recipient_name}}</p>
+      <p class="lead">for successfully completing</p>
+      <p class="program">{{program_name}}</p>
+      <p class="message">{{message}}</p>
+      <div class="bottom">
+        <div class="column">
+          <div class="line"><strong>{{date}}</strong>Date</div>
+        </div>
+        <div class="column">
+          <img class="signature" src="{{signature}}" alt="" />
+          <div class="line"><strong>{{signatory_name}}</strong>{{signatory_title}}</div>
+        </div>
+      </div>
+      <p class="id">Certificate ID: {{certificate_id}} &#183; Member ID: {{member_id}}</p>
+    </div>
+  </body>
+</html>

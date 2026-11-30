@@ -26,6 +26,13 @@ export const serverEnv = {
   get resendInvitationTemplateId() {
     return process.env.RESEND_INVITATION_TEMPLATE_ID?.trim() || undefined;
   },
+  /** Optional: the Apps Script web app that stores certificates (docs/certificates.md). */
+  get certificatesScriptUrl() {
+    return process.env.CERTIFICATES_SCRIPT_URL?.trim() || undefined;
+  },
+  get certificatesScriptSecret() {
+    return process.env.CERTIFICATES_SCRIPT_SECRET?.trim() || undefined;
+  },
   get emailFromNotifications() {
     return process.env.EMAIL_FROM_NOTIFICATIONS ?? "TryGone <notifications@notify.trygone.com>";
   },

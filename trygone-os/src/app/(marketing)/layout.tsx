@@ -58,6 +58,9 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
             <Link href="/for-clients" className="link-underline">
               For your clients
             </Link>
+            <Link href="/verify" className="link-underline">
+              Verify a certificate
+            </Link>
             <Link href="/request-access" className="link-underline">
               Request access
             </Link>

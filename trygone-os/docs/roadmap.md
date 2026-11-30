@@ -44,9 +44,11 @@ Then (`20261129000700`): channel and group creators own what they create.
 
 Then (`20261129000800`): one organization per account, organization logos, live progress for clients. In the app: role dashboards, drag-and-drop board, chat layout with live sidebar, desktop notifications, Refresh button, resizable sidebar, custom scrollbars.
 
+Then (`20261130000100`): member IDs, certificates (single and bulk, saved to Google Drive, public verification), then (`20261130000200`) each organization's own certificate templates.
+
 Desktop notifications need an open tab. Reaching a closed browser needs Web Push (a service worker and server keys).
 
-Not built: onboarding emails, milestones, task dependencies, time tracking, calendar, message threads and reactions. Academy, finance and phases 7–8 are untouched.
+Not built: onboarding emails, milestones, task dependencies, time tracking, calendar, message threads and reactions. Apart from certificates, academy is untouched, as are finance and phases 7–8.
 
 ## Phase 2: Organization and people
 

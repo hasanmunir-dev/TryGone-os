@@ -6,6 +6,7 @@ import { PlusIcon } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FormDialog } from "@/components/forms/form-dialog";
+import { ProfileCertificates } from "@/features/certificates/components/profile-certificates";
 import { addEmploymentRecord, saveEmployeeProfile } from "@/features/hr/actions";
 import { EMPLOYMENT_TYPES, label, options, RECORD_KINDS, SALARY_PERIODS } from "@/features/hr/meta";
 import { getEmployeeProfiles, getEmploymentRecords, getHrContext } from "@/features/hr/queries";
@@ -45,9 +46,9 @@ async function Employee({ params }: Pick<Props, "params">) {
   const canEdit = can(org, "hr.manage") || can(org, "members.manage");
   const canSeeRecords = can(org, "hr.view") || userId === hr.user.id;
 
-  const details: [string, string | null | undefined][] = [
+  const details: [string, string | number | null | undefined][] = [
+    ["ID", person.memberNumber],
     ["Job title", profile?.job_title],
-    ["Employee code", profile?.employee_code],
     ["Department", departments.find((d) => d.id === profile?.department_id)?.name],
     ["Manager", profile?.manager_user_id ? names.get(profile.manager_user_id) : null],
     ["Employment type", profile ? EMPLOYMENT_TYPES[profile.employment_type] : null],
@@ -77,7 +78,6 @@ async function Employee({ params }: Pick<Props, "params">) {
               title={`Employee details: ${person.name}`}
               fields={[
                 { name: "jobTitle", label: "Job title", maxLength: 120 },
-                { name: "employeeCode", label: "Employee code", maxLength: 40 },
                 {
                   name: "departmentId",
                   label: "Department",
@@ -103,7 +103,6 @@ async function Employee({ params }: Pick<Props, "params">) {
               ]}
               initial={{
                 jobTitle: profile?.job_title ?? "",
-                employeeCode: profile?.employee_code ?? "",
                 departmentId: profile?.department_id ?? "",
                 managerId: profile?.manager_user_id ?? "",
                 employmentType: profile?.employment_type ?? "full_time",
@@ -126,6 +125,8 @@ async function Employee({ params }: Pick<Props, "params">) {
           </dl>
         </CardContent>
       </Card>
+
+      <ProfileCertificates org={org} userId={userId} memberNumber={person.memberNumber} />
 
       {canSeeRecords ? (
         <Card>

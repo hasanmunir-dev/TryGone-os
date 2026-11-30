@@ -547,10 +547,65 @@ export type Database = {
           },
         ]
       }
+      certificate_templates: {
+        Row: {
+          archived_at: string | null
+          builtin_key: string | null
+          created_at: string
+          created_by: string | null
+          html: string | null
+          id: string
+          kind: string
+          name: string
+          organization_id: string
+          page_size: string
+          updated_at: string
+          variables: Json
+        }
+        Insert: {
+          archived_at?: string | null
+          builtin_key?: string | null
+          created_at?: string
+          created_by?: string | null
+          html?: string | null
+          id?: string
+          kind?: string
+          name: string
+          organization_id: string
+          page_size?: string
+          updated_at?: string
+          variables?: Json
+        }
+        Update: {
+          archived_at?: string | null
+          builtin_key?: string | null
+          created_at?: string
+          created_by?: string | null
+          html?: string | null
+          id?: string
+          kind?: string
+          name?: string
+          organization_id?: string
+          page_size?: string
+          updated_at?: string
+          variables?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "certificate_templates_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       certificates: {
         Row: {
           batch_id: string | null
           created_at: string
+          drive_file_id: string | null
+          drive_url: string | null
           enrollment_id: string | null
           expires_at: string | null
           id: string
@@ -564,6 +619,7 @@ export type Database = {
           recipient_name: string
           revoked_at: string | null
           revoked_reason: string | null
+          template_id: string | null
           title: string
           user_id: string
           verification_code: string
@@ -571,6 +627,8 @@ export type Database = {
         Insert: {
           batch_id?: string | null
           created_at?: string
+          drive_file_id?: string | null
+          drive_url?: string | null
           enrollment_id?: string | null
           expires_at?: string | null
           id?: string
@@ -584,6 +642,7 @@ export type Database = {
           recipient_name: string
           revoked_at?: string | null
           revoked_reason?: string | null
+          template_id?: string | null
           title: string
           user_id: string
           verification_code: string
@@ -591,6 +650,8 @@ export type Database = {
         Update: {
           batch_id?: string | null
           created_at?: string
+          drive_file_id?: string | null
+          drive_url?: string | null
           enrollment_id?: string | null
           expires_at?: string | null
           id?: string
@@ -604,6 +665,7 @@ export type Database = {
           recipient_name?: string
           revoked_at?: string | null
           revoked_reason?: string | null
+          template_id?: string | null
           title?: string
           user_id?: string
           verification_code?: string
@@ -3026,6 +3088,7 @@ export type Database = {
           id: string
           invited_by: string | null
           joined_at: string
+          member_number: number | null
           organization_id: string
           removed_at: string | null
           status: Database["public"]["Enums"]["membership_status"]
@@ -3038,6 +3101,7 @@ export type Database = {
           id?: string
           invited_by?: string | null
           joined_at?: string
+          member_number?: number | null
           organization_id: string
           removed_at?: string | null
           status?: Database["public"]["Enums"]["membership_status"]
@@ -3050,6 +3114,7 @@ export type Database = {
           id?: string
           invited_by?: string | null
           joined_at?: string
+          member_number?: number | null
           organization_id?: string
           removed_at?: string | null
           status?: Database["public"]["Enums"]["membership_status"]
@@ -4893,6 +4958,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      attach_certificate_file: {
+        Args: { p_certificate_id: string; p_file_id: string; p_url: string }
+        Returns: undefined
+      }
       approve_access_request: {
         Args: { p_name: string; p_request_id: string; p_slug: string }
         Returns: {

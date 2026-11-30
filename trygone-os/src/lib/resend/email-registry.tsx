@@ -225,6 +225,13 @@ export const EMAIL_TEMPLATES = {
     actionLabel: "Open task",
   }),
 
+  CERTIFICATE_ISSUED: activityTemplate({
+    category: "academy",
+    subject: (v) => v.title,
+    intro: () => "A certificate has been issued to you.",
+    actionLabel: "View certificate",
+  }),
+
   MESSAGE_MENTION: activityTemplate({
     category: "messaging",
     subject: (v) => v.title,

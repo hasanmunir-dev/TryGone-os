@@ -147,7 +147,7 @@ export async function getEmployeeProfiles(orgId: string) {
       await supabase
         .from("employee_profiles")
         .select(
-          "user_id, employee_code, job_title, department_id, manager_user_id, employment_type, work_location, start_date, end_date",
+          "user_id, job_title, department_id, manager_user_id, employment_type, work_location, start_date, end_date",
         )
         .eq("organization_id", orgId),
     ) ?? []

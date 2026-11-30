@@ -1,6 +1,6 @@
 # TryGone OS
 
-Next.js app on Supabase: organizations, projects, clients, messages, teams and HR.
+Next.js app on Supabase: organizations, projects, clients, messages, teams, HR and certificates.
 
 ## Run it
 
@@ -20,7 +20,7 @@ First super admin: sign the person up in Supabase Auth, then `node scripts/grant
 - **Everyone else** joins by invitation. There is no public sign-up.
 - **Clients** view and comment on their projects. They never see who is working on a task, staff names, internal notes or the team chat.
 
-Public pages: `/`, `/features`, `/for-clients`, `/request-access`. Signed-in visitors to `/` go to `/app`.
+Public pages: `/`, `/features`, `/for-clients`, `/request-access`, `/verify` (certificates). Signed-in visitors to `/` go to `/app`.
 
 ## Commands
 
@@ -39,4 +39,4 @@ CI (`.github/workflows/ci.yml`) runs the checks and the build on every pull requ
 
 ## Documentation
 
-`docs/`: architecture, access rules (`rbac-matrix.md`), email, deployment, platform admin, roadmap.
+`docs/`: architecture, access rules (`rbac-matrix.md`), email, deployment, platform admin, certificates and member IDs (`certificates.md`), roadmap.

@@ -322,12 +322,18 @@ select t_as('00000000-0000-0000-0000-00000000000b');
 select t_assert((select count(*) from attendance) = 0, 'bob cannot see dave');
 select t_assert((select count(*) from employment_records) = 0, 'no hr records');
 
--- TEST: certificate issue, public verification, holder-only read
+-- TEST: certificate issue, public verification, who can read it
 select t_as('00000000-0000-0000-0000-00000000000a');
 set local role authenticated;
-insert into certificates (organization_id, user_id, title) values (t_org(), '00000000-0000-0000-0000-00000000000b', 'Frontend Internship');
+insert into certificate_templates (organization_id, name, html)
+  values (t_org(), 'Plain', '<p>{{recipient_name}} {{certificate_id}}</p>');
+insert into certificates (organization_id, user_id, title, template_id)
+  values (t_org(), '00000000-0000-0000-0000-00000000000b', 'Frontend Internship', (select id from certificate_templates));
 create temp table cert as select verification_code from certificates;
 grant select on cert to anon, authenticated;
+reset role;
+select set_config('request.jwt.claims', '', true);
+select attach_certificate_file((select id from certificates), 'drive-file-0001', 'https://drive.google.com/file/d/drive-file-0001/view');
 select set_config('request.jwt.claims', '', true);
 set local role anon;
 select t_assert((verify_certificate((select verification_code from cert)) ->> 'status') = 'valid', 'valid');
@@ -338,7 +344,7 @@ set local role authenticated;
 select t_assert((select count(*) from certificates) = 1, 'holder sees');
 select t_assert((select count(*) from notifications where type = 'academy.certificate_issued') = 1, 'holder notified');
 select t_as('00000000-0000-0000-0000-00000000000d');
-select t_assert((select count(*) from certificates) = 0, 'others do not');
+select t_assert((select count(*) from certificates) = 1, 'colleagues see a published certificate');
 
 -- TEST: anon has no table access
 -- EXPECT ERROR: permission denied

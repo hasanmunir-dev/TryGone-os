@@ -303,7 +303,6 @@ export async function saveEmployeeProfile(
     const data = z
       .object({
         jobTitle: text(120),
-        employeeCode: text(40),
         departmentId: optionalUuid,
         managerId: optionalUuid,
         employmentType: z.enum(keys(EMPLOYMENT_TYPES)),
@@ -324,7 +323,6 @@ export async function saveEmployeeProfile(
         organization_id: org.id,
         user_id: userId,
         job_title: data.jobTitle || null,
-        employee_code: data.employeeCode || null,
         department_id: data.departmentId || null,
         manager_user_id: data.managerId || null,
         employment_type: data.employmentType,

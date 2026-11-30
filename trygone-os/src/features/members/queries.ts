@@ -58,7 +58,7 @@ export async function getMembers(orgId: string) {
   const supabase = await createClient();
   const { data: memberships, error } = await supabase
     .from("organization_memberships")
-    .select("id, user_id, status, joined_at, membership_roles(role_id)")
+    .select("id, user_id, status, joined_at, member_number, membership_roles(role_id)")
     .eq("organization_id", orgId)
     .neq("status", "removed")
     .order("joined_at");
@@ -74,6 +74,7 @@ export async function getMembers(orgId: string) {
     userId: m.user_id,
     status: m.status,
     joinedAt: m.joined_at,
+    memberNumber: m.member_number,
     roleIds: m.membership_roles.map((r) => r.role_id),
     name: byId.get(m.user_id)?.full_name ?? null,
     email: byId.get(m.user_id)?.email ?? "",

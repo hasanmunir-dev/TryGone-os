@@ -41,6 +41,7 @@ async function Employees({ params }: Pick<Props, "params">) {
         <TableHeader>
           <TableRow>
             <TableHead>Person</TableHead>
+            <TableHead>ID</TableHead>
             <TableHead>Job title</TableHead>
             <TableHead>Department</TableHead>
             <TableHead>Manager</TableHead>
@@ -60,6 +61,7 @@ async function Employees({ params }: Pick<Props, "params">) {
                     </Link>
                     <div className="text-xs text-muted-foreground">{p.email}</div>
                   </TableCell>
+                  <TableCell className="tabular-nums">{p.memberNumber ?? "—"}</TableCell>
                   <TableCell>{profile?.job_title ?? "—"}</TableCell>
                   <TableCell>{profile?.department_id ? departmentName.get(profile.department_id) : "—"}</TableCell>
                   <TableCell>{profile?.manager_user_id ? names.get(profile.manager_user_id) : "—"}</TableCell>
