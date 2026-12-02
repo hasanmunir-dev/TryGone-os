@@ -17,7 +17,10 @@ export function CertificateTable({
   showRecipient,
   manage,
   empty,
+  timeZone,
 }: {
+  /** Zone to show issue dates in; UTC when omitted. */
+  timeZone?: string;
   orgSlug: string;
   rows: CertificateRow[];
   memberNumbers: Map<string, number | null>;
@@ -68,13 +71,13 @@ export function CertificateTable({
                   ) : null}
                 </TableCell>
                 <TableCell className="font-mono text-xs whitespace-nowrap">{c.code}</TableCell>
-                <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(c.issuedAt)}</TableCell>
+                <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(c.issuedAt, timeZone)}</TableCell>
                 <TableCell>
                   <div className="flex justify-end gap-1.5">
                     {published ? (
                       <>
                         <Link
-                          href={`/verify?code=${c.code}`}
+                          href={`/api/certificates/${c.code}/file`}
                           target="_blank"
                           className={buttonVariants({ variant: "outline", size: "xs" })}
                         >

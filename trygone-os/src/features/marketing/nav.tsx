@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 const LINKS = [
   { href: "/features", label: "Features" },
   { href: "/for-clients", label: "For your clients" },
-  { href: "/verify", label: "Verify certificate" },
 ];
 
 function Links({ pathname }: { pathname: string | null }) {

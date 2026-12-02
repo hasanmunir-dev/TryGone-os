@@ -35,6 +35,9 @@ export const PERMISSIONS = [
   "expenses.submit",
   "expenses.approve",
   "documents.manage",
+  "opportunities.manage",
+  "opportunities.applications",
+  "api_keys.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

@@ -10,6 +10,7 @@ import { CertificateTable } from "@/features/certificates/components/certificate
 import { CERTIFICATE_LIMIT, getCertificates } from "@/features/certificates/queries";
 import { getDirectory } from "@/features/members/directory";
 import { getCurrentUser, getInternalOrganization } from "@/lib/auth/dal";
+import { getViewerTimeZone } from "@/lib/data/time-zone";
 import { can } from "@/lib/permissions/keys";
 
 export const metadata: Metadata = { title: "Certificates" };
@@ -30,10 +31,11 @@ async function Certificates({ params }: Pick<Props, "params">) {
   const { orgSlug } = await params;
   const [org, user] = await Promise.all([getInternalOrganization(orgSlug), getCurrentUser()]);
   const issuer = can(org, "certificates.issue");
-  const [directory, mine, all] = await Promise.all([
+  const [directory, mine, all, timeZone] = await Promise.all([
     getDirectory(org.id),
     getCertificates(org.id, { userId: user.id, publishedOnly: true }),
     issuer ? getCertificates(org.id) : [],
+    getViewerTimeZone(org.id),
   ]);
   const numbers = new Map(directory.map((p) => [p.userId, p.memberNumber]));
   const myNumber = numbers.get(user.id);
@@ -66,7 +68,7 @@ async function Certificates({ params }: Pick<Props, "params">) {
               {myNumber ? <CardDescription>Your ID is {myNumber}.</CardDescription> : null}
             </CardHeader>
             <CardContent>
-              <CertificateTable orgSlug={org.slug} rows={mine} memberNumbers={numbers} empty="You have no certificates yet." />
+              <CertificateTable orgSlug={org.slug} rows={mine} memberNumbers={numbers} timeZone={timeZone} empty="You have no certificates yet." />
             </CardContent>
           </Card>
         ) : null}
@@ -85,6 +87,7 @@ async function Certificates({ params }: Pick<Props, "params">) {
                 memberNumbers={numbers}
                 showRecipient
                 manage
+                timeZone={timeZone}
                 empty="Nothing issued yet."
               />
             </CardContent>

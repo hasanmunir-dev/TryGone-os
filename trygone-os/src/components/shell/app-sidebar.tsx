@@ -43,7 +43,7 @@ export function AppSidebar({
         {NAV.map((section, i) => {
           const items = section.items.filter(
             (item) =>
-              (!org.isExternal || item.client) && (!item.permission || org.permissions.includes(item.permission)),
+              (!org.isExternal || item.client) && (!item.permission || [item.permission].flat().some((p) => org.permissions.includes(p))),
           );
           if (items.length === 0) return null;
           return (

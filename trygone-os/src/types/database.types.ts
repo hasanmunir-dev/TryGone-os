@@ -65,6 +65,51 @@ export type Database = {
         }
         Relationships: []
       }
+      api_keys: {
+        Row: {
+          allowed_origins: string[]
+          created_at: string
+          created_by: string | null
+          expires_at: string | null
+          id: string
+          key_hash: string
+          kind: string
+          last_used_at: string | null
+          name: string
+          organization_id: string
+          prefix: string
+          revoked_at: string | null
+        }
+        Insert: {
+          allowed_origins?: string[]
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string | null
+          id?: string
+          key_hash: string
+          kind: string
+          last_used_at?: string | null
+          name: string
+          organization_id: string
+          prefix: string
+          revoked_at?: string | null
+        }
+        Update: {
+          allowed_origins?: string[]
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string | null
+          id?: string
+          key_hash?: string
+          kind?: string
+          last_used_at?: string | null
+          name?: string
+          organization_id?: string
+          prefix?: string
+          revoked_at?: string | null
+        }
+        Relationships: []
+      }
       app_errors: {
         Row: {
           created_at: string
@@ -2529,6 +2574,159 @@ export type Database = {
             referencedColumns: ["id", "organization_id"]
           },
         ]
+      }
+      listing_applications: {
+        Row: {
+          answers: Json
+          api_key_id: string | null
+          created_at: string
+          email: string
+          full_name: string
+          id: string
+          listing_id: string
+          notes: string | null
+          organization_id: string
+          phone: string | null
+          resume_file_id: string | null
+          resume_name: string | null
+          resume_url: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          source_origin: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          answers?: Json
+          api_key_id?: string | null
+          created_at?: string
+          email: string
+          full_name: string
+          id?: string
+          listing_id: string
+          notes?: string | null
+          organization_id: string
+          phone?: string | null
+          resume_file_id?: string | null
+          resume_name?: string | null
+          resume_url?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          source_origin?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          answers?: Json
+          api_key_id?: string | null
+          created_at?: string
+          email?: string
+          full_name?: string
+          id?: string
+          listing_id?: string
+          notes?: string | null
+          organization_id?: string
+          phone?: string | null
+          resume_file_id?: string | null
+          resume_name?: string | null
+          resume_url?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          source_origin?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      listings: {
+        Row: {
+          apply_by: string | null
+          arrangement: string | null
+          availability: string
+          commitment: string | null
+          created_at: string
+          created_by: string | null
+          department: string | null
+          details: Json
+          duration: string | null
+          employment_type: string | null
+          id: string
+          kind: string
+          location: string | null
+          nice_to_have: string[]
+          organization_id: string
+          outcomes: string[]
+          published_at: string | null
+          requirements: string[]
+          requirements_short: string | null
+          responsibilities: string[]
+          seats: number | null
+          slug: string
+          starts_on: string | null
+          status: string
+          summary: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          apply_by?: string | null
+          arrangement?: string | null
+          availability?: string
+          commitment?: string | null
+          created_at?: string
+          created_by?: string | null
+          department?: string | null
+          details?: Json
+          duration?: string | null
+          employment_type?: string | null
+          id?: string
+          kind: string
+          location?: string | null
+          nice_to_have?: string[]
+          organization_id: string
+          outcomes?: string[]
+          published_at?: string | null
+          requirements?: string[]
+          requirements_short?: string | null
+          responsibilities?: string[]
+          seats?: number | null
+          slug: string
+          starts_on?: string | null
+          status?: string
+          summary: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          apply_by?: string | null
+          arrangement?: string | null
+          availability?: string
+          commitment?: string | null
+          created_at?: string
+          created_by?: string | null
+          department?: string | null
+          details?: Json
+          duration?: string | null
+          employment_type?: string | null
+          id?: string
+          kind?: string
+          location?: string | null
+          nice_to_have?: string[]
+          organization_id?: string
+          outcomes?: string[]
+          published_at?: string | null
+          requirements?: string[]
+          requirements_short?: string | null
+          responsibilities?: string[]
+          seats?: number | null
+          slug?: string
+          starts_on?: string | null
+          status?: string
+          summary?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       membership_roles: {
         Row: {
@@ -5052,6 +5250,50 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      api_certificate: {
+        Args: { p_hash: string; p_code: string; p_client?: string }
+        Returns: Json
+      }
+      api_authenticate: {
+        Args: { p_hash: string; p_need?: string; p_origin?: string }
+        Returns: Json
+      }
+      api_listings: {
+        Args: { p_hash: string; p_kind?: string; p_availability?: string; p_department?: string; p_phase?: string; p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
+      api_listing: {
+        Args: { p_hash: string; p_ref: string }
+        Returns: Json
+      }
+      api_submit_application: {
+        Args: { p_hash: string; p_listing: string; p_full_name: string; p_email: string; p_phone: string; p_answers: Json; p_origin?: string; p_client?: string }
+        Returns: Json
+      }
+      api_attach_resume: {
+        Args: { p_hash: string; p_application_id: string; p_file_id: string; p_url: string; p_name: string }
+        Returns: undefined
+      }
+      api_discard_application: {
+        Args: { p_hash: string; p_application_id: string }
+        Returns: undefined
+      }
+      api_applications: {
+        Args: { p_hash: string; p_listing?: string; p_kind?: string; p_status?: string; p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
+      api_application: {
+        Args: { p_hash: string; p_id: string }
+        Returns: Json
+      }
+      create_api_key: {
+        Args: { p_organization_id: string; p_name: string; p_kind: string; p_origins?: string[] }
+        Returns: Json
+      }
+      revoke_api_key: {
+        Args: { p_key_id: string }
+        Returns: undefined
+      }
       attach_certificate_file: {
         Args: { p_certificate_id: string; p_file_id: string; p_url: string }
         Returns: undefined

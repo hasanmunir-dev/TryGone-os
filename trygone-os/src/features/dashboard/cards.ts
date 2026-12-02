@@ -180,11 +180,13 @@ export const STATS = {
 
 // ── Lists ───────────────────────────────────────────────────────────────
 
-const taskRows = (list: DashTask[]): PanelRow[] =>
+const zone = async (s: Scope) => (await getToday(s.org.id)).timeZone;
+
+const taskRows = (list: DashTask[], timeZone: string): PanelRow[] =>
   list.slice(0, ROWS).map((t) => ({
     id: t.id,
     title: t.title,
-    detail: `${t.key}${t.due ? ` · due ${formatDate(new Date(t.due).toISOString())}` : ""}`,
+    detail: `${t.key}${t.due ? ` · due ${formatDate(new Date(t.due).toISOString(), timeZone)}` : ""}`,
     href: t.href,
   }));
 
@@ -193,27 +195,27 @@ export const PANELS = {
     title: "My next tasks",
     href: `${base(s)}/tasks`,
     empty: "Nothing is assigned to you.",
-    rows: taskRows(open(mine(await tasks(s), s.userId)).sort(byDue)),
+    rows: taskRows(open(mine(await tasks(s), s.userId)).sort(byDue), await zone(s)),
   }),
   overdue: async (s) => ({
     title: "Overdue",
     empty: "Nothing is overdue.",
-    rows: taskRows((await overdue(await tasks(s), s.org.id)).sort(byDue)),
+    rows: taskRows((await overdue(await tasks(s), s.org.id)).sort(byDue), await zone(s)),
   }),
   deadlines: async (s) => ({
     title: "Coming deadlines",
     empty: "Nothing is due in the next 7 days.",
-    rows: taskRows((await dueSoon(await tasks(s), s.org.id)).sort(byDue)),
+    rows: taskRows((await dueSoon(await tasks(s), s.org.id)).sort(byDue), await zone(s)),
   }),
   reviewQueue: async (s) => ({
     title: "Waiting for review",
     empty: "Nothing is waiting for review.",
-    rows: taskRows((await tasks(s)).filter((t) => t.inReview).sort(byDue)),
+    rows: taskRows((await tasks(s)).filter((t) => t.inReview).sort(byDue), await zone(s)),
   }),
   recentlyDone: async (s) => ({
     title: "Recently finished",
     empty: "Nothing finished yet.",
-    rows: taskRows((await tasks(s)).filter((t) => t.done).sort((a, b) => b.done! - a.done!)),
+    rows: taskRows((await tasks(s)).filter((t) => t.done).sort((a, b) => b.done! - a.done!), await zone(s)),
   }),
   teamTasks: async (s) => {
     const [list, teams] = await Promise.all([tasks(s), getTeamsOverview(s.org.id, s.userId)]);
@@ -221,7 +223,7 @@ export const PANELS = {
     return {
       title: "My teams are working on",
       empty: "No open tasks for your teams.",
-      rows: taskRows(open(list).filter((t) => t.assigneeIds.some((id) => ids.has(id))).sort(byDue)),
+      rows: taskRows(open(list).filter((t) => t.assigneeIds.some((id) => ids.has(id))).sort(byDue), await zone(s)),
     };
   },
   projects: async (s) => {
@@ -284,20 +286,24 @@ export const PANELS = {
   },
   recentMembers: async (s) => {
     const members = (await getMembers(s.org.id)).slice(0, ROWS);
+    const tz = await zone(s);
     const names = await getNames(members.map((m) => m.userId));
     return {
       title: "Newest members",
       href: `${base(s)}/people`,
       empty: "No members yet.",
-      rows: members.map((m) => ({ id: m.userId, title: names.get(m.userId) ?? "Member", detail: `${m.roles || "No role"} · joined ${formatDate(m.joinedAt)}` })),
+      rows: members.map((m) => ({ id: m.userId, title: names.get(m.userId) ?? "Member", detail: `${m.roles || "No role"} · joined ${formatDate(m.joinedAt, tz)}` })),
     };
   },
-  invitations: async (s) => ({
+  invitations: async (s) => {
+    const tz = await zone(s);
+    return {
     title: "Invitations waiting",
     href: `${base(s)}/people`,
     empty: "Everyone invited has joined.",
-    rows: (await getPendingInvitations(s.org.id)).slice(0, ROWS).map((i) => ({ id: i.id, title: i.email, detail: `Expires ${formatDate(i.expires_at)}` })),
-  }),
+    rows: (await getPendingInvitations(s.org.id)).slice(0, ROWS).map((i) => ({ id: i.id, title: i.email, detail: `Expires ${formatDate(i.expires_at, tz)}` })),
+    };
+  },
   pendingLeave: async (s) => ({
     title: "Leave to decide",
     href: `${base(s)}/hr/leave`,

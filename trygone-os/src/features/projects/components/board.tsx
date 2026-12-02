@@ -281,7 +281,7 @@ export function Board({
   const dragged = drag ? taskById.get(drag.id) : undefined;
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 max-w-full space-y-4">
       <ProjectProgress statuses={statuses} tasks={topLevel} />
       {toolbar}
       <div className="flex flex-wrap gap-2">
@@ -335,7 +335,7 @@ export function Board({
         onDragEnd={dragEnd}
         onDragCancel={() => setDrag(null)}
       >
-        <div className="flex gap-3 overflow-x-auto pb-4">
+        <div className="flex max-w-full gap-3 overflow-x-auto pb-4">
           {statuses.map((status) => {
             const ids = columns[status.id] ?? [];
             return (

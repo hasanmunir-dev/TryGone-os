@@ -20,7 +20,9 @@ First super admin: sign the person up in Supabase Auth, then `node scripts/grant
 - **Everyone else** joins by invitation. There is no public sign-up.
 - **Clients** view and comment on their projects. They never see who is working on a task, staff names, internal notes or the team chat.
 
-Public pages: `/`, `/features`, `/for-clients`, `/request-access`, `/verify` (certificates). Signed-in visitors to `/` go to `/app`.
+Opportunities (careers, internships, programs, workshops) are created in the OS and served to the organization's websites through `/api/v1` with per-organization API keys: `docs/opportunities-api.md`.
+
+Public pages: `/`, `/features`, `/for-clients`, `/request-access`. Certificates are verified on each organization's own website through the API. Signed-in visitors to `/` go to `/app`.
 
 ## Commands
 
@@ -39,4 +41,4 @@ CI (`.github/workflows/ci.yml`) runs the checks and the build on every pull requ
 
 ## Documentation
 
-`docs/`: architecture, access rules (`rbac-matrix.md`), email, deployment, platform admin, certificates and member IDs (`certificates.md`), roadmap.
+`docs/`: architecture, access rules (`rbac-matrix.md`), email, deployment, platform admin, certificates and member IDs (`certificates.md`), opportunities and the public API (`opportunities-api.md`), roadmap.

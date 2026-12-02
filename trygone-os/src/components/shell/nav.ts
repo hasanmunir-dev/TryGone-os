@@ -1,6 +1,7 @@
 import {
   AwardIcon,
   BriefcaseBusinessIcon,
+  MegaphoneIcon,
   Users2Icon,
   FolderKanbanIcon,
   LayoutDashboardIcon,
@@ -19,8 +20,8 @@ export type NavItem = {
   /** Path under /o/{slug}; "" is the dashboard. */
   href: string;
   icon: LucideIcon;
-  /** Hidden unless the member holds this permission (UI gating only). */
-  permission?: Permission;
+  /** Hidden unless the member holds this permission, or any of them (UI gating only). */
+  permission?: Permission | Permission[];
   /** Also shown to clients. Everything else is for internal members only. */
   client?: boolean;
 };
@@ -38,6 +39,7 @@ export const NAV: NavSection[] = [
       { label: "My tasks", href: "/tasks", icon: ListChecksIcon },
       { label: "Messages", href: "/messages", icon: MessagesSquareIcon, client: true },
       { label: "Certificates", href: "/certificates", icon: AwardIcon },
+      { label: "Opportunities", href: "/opportunities", icon: MegaphoneIcon, permission: ["opportunities.manage", "opportunities.applications"] },
     ],
   },
   {
@@ -81,4 +83,8 @@ export const SEGMENT_LABELS: Record<string, string> = {
   new: "Generate",
   templates: "Templates",
   add: "Add",
+  opportunities: "Opportunities",
+  applications: "Applications",
+  api: "API access",
+  edit: "Edit",
 };

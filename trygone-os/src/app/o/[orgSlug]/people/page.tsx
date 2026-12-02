@@ -11,6 +11,7 @@ import { InviteForm } from "@/features/members/components/invite-form";
 import { InvitationActions, MemberRoleSelect, RemoveMemberButton } from "@/features/members/components/member-controls";
 import { getManagedProjects, getMembers, getPendingInvitations, getRoleOptions } from "@/features/members/queries";
 import { getCurrentUser, getInternalOrganization } from "@/lib/auth/dal";
+import { getViewerTimeZone } from "@/lib/data/time-zone";
 import { formatDate } from "@/lib/format";
 import { can } from "@/lib/permissions/keys";
 
@@ -31,11 +32,12 @@ async function People({ params, searchParams }: PageProps<"/o/[orgSlug]/people">
   const [{ orgSlug }, query] = await Promise.all([params, searchParams]);
   const [org, user] = await Promise.all([getInternalOrganization(orgSlug), getCurrentUser()]);
   const canInvite = can(org, "members.invite");
-  const [roles, members, invitations, projects] = await Promise.all([
+  const [roles, members, invitations, projects, timeZone] = await Promise.all([
     getRoleOptions(org),
     getMembers(org.id),
     canInvite ? getPendingInvitations(org.id) : [],
     canInvite ? getManagedProjects(org) : [],
+    getViewerTimeZone(org.id),
   ]);
   const roleName = new Map(roles.map((r) => [r.id, r.name]));
   const asText = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
@@ -82,7 +84,7 @@ async function People({ params, searchParams }: PageProps<"/o/[orgSlug]/people">
                       <TableCell className="font-medium">{i.email}</TableCell>
                       <TableCell>{i.roleIds.map((id) => roleName.get(id)).join(", ")}</TableCell>
                       <TableCell className="whitespace-nowrap">
-                        {i.expired ? <Badge variant="destructive">Expired</Badge> : formatDate(i.expiresAt)}
+                        {i.expired ? <Badge variant="destructive">Expired</Badge> : formatDate(i.expiresAt, timeZone)}
                       </TableCell>
                       <TableCell className="min-w-64 text-right">
                         <InvitationActions orgSlug={org.slug} invitationId={i.id} email={i.email} />
@@ -160,7 +162,7 @@ async function People({ params, searchParams }: PageProps<"/o/[orgSlug]/people">
                         </div>
                       ) : null}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(m.joinedAt)}</TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(m.joinedAt, timeZone)}</TableCell>
                     <TableCell className="text-right">
                       {can(org, "members.manage") && m.userId !== user.id ? (
                         <RemoveMemberButton orgSlug={org.slug} membershipId={m.membershipId} email={m.email} />

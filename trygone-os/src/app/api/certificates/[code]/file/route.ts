@@ -1,36 +1,50 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { downloadFromDrive, driveConfigured } from "@/features/certificates/drive";
-import { certificateFileName } from "@/features/certificates/fields";
-import { verifyCertificate } from "@/features/certificates/verify";
+import { CODE_PATTERN, certificateFileName, normalizeCode } from "@/features/certificates/fields";
+import { getUserId } from "@/lib/auth/dal";
+import { createClient } from "@/lib/supabase/server";
 
-// The certificate PNG, for anyone who has its ID. Revoked ones aren't served.
+// A certificate's PNG for people signed in to the OS. Row policies decide which
+// ones: your own, published ones of colleagues, and everything for issuers.
+// Revoked ones aren't served. Visitors to an organization's website get the file
+// through the API instead (/api/v1/certificates/{id}/file).
 // ?download=1 saves it instead of showing it.
 
 export const maxDuration = 60;
 
+const refuse = (status: number, error: string) => NextResponse.json({ error }, { status });
+
 export async function GET(request: NextRequest, context: RouteContext<"/api/certificates/[code]/file">) {
-  const { code } = await context.params;
-  const certificate = await verifyCertificate(code);
-  if (!certificate?.file_id || !driveConfigured()) {
-    return NextResponse.json({ error: "No certificate file." }, { status: 404 });
-  }
+  if (!(await getUserId())) return refuse(401, "Sign in again.");
+  const { code: raw } = await context.params;
+  const code = normalizeCode(decodeURIComponent(raw));
+  if (!CODE_PATTERN.test(code)) return refuse(404, "No certificate file.");
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("certificates")
+    .select("recipient_name, verification_code, drive_file_id, revoked_at, expires_at")
+    .eq("verification_code", code)
+    .maybeSingle();
+  if (error) return refuse(500, "Couldn't read the certificate.");
+  const expired = data?.expires_at ? new Date(data.expires_at) < new Date() : false;
+  if (!data?.drive_file_id || data.revoked_at || expired || !driveConfigured()) return refuse(404, "No certificate file.");
 
   let png: Buffer<ArrayBuffer>;
   try {
-    png = await downloadFromDrive(certificate.file_id);
+    png = await downloadFromDrive(data.drive_file_id);
   } catch (e) {
     console.error("[certificates] download failed", e);
-    return NextResponse.json({ error: "Couldn't read the file from Google Drive." }, { status: 502 });
+    return refuse(502, "Couldn't read the file from Google Drive.");
   }
 
-  const name = `${certificateFileName(certificate.recipient_name, null, certificate.verification_code)}.png`;
+  const name = `${certificateFileName(data.recipient_name, null, data.verification_code)}.png`;
   const ascii = name.replace(/[^\x20-\x7e]+/g, "_");
   const disposition = request.nextUrl.searchParams.has("download") ? "attachment" : "inline";
   return new NextResponse(png, {
     headers: {
       "Content-Type": "image/png",
       "Content-Disposition": `${disposition}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`,
-      // Short, so a revocation takes effect quickly.
       "Cache-Control": "private, max-age=300",
       "X-Content-Type-Options": "nosniff",
     },

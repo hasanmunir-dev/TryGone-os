@@ -1,0 +1,110 @@
+import "server-only";
+import { cache } from "react";
+import { getInternalOrganization } from "@/lib/auth/dal";
+import { can } from "@/lib/permissions/keys";
+import { createClient } from "@/lib/supabase/server";
+import type { Database } from "@/types/database.types";
+
+// Reads use the signed-in user's session: row policies decide what they see.
+
+export type ListingRow = Database["public"]["Tables"]["listings"]["Row"];
+export type ApplicationRow = Database["public"]["Tables"]["listing_applications"]["Row"];
+export type ApiKeyRow = Pick<
+  Database["public"]["Tables"]["api_keys"]["Row"],
+  "id" | "name" | "kind" | "prefix" | "allowed_origins" | "created_at" | "last_used_at" | "revoked_at"
+>;
+
+function must<T>(result: { data: T; error: { message: string } | null }): T {
+  if (result.error) throw new Error(result.error.message);
+  return result.data;
+}
+
+/** The organization and what the person may do here. */
+export const getOpportunitiesContext = cache(async (orgSlug: string) => {
+  const org = await getInternalOrganization(orgSlug);
+  return {
+    org,
+    canManage: can(org, "opportunities.manage"),
+    canReview: can(org, "opportunities.applications"),
+    canKeys: can(org, "api_keys.manage"),
+  };
+});
+
+export async function getListings(orgId: string, kind?: string) {
+  const supabase = await createClient();
+  let query = supabase.from("listings").select("*").eq("organization_id", orgId).order("created_at", { ascending: false });
+  if (kind) query = query.eq("kind", kind);
+  return must(await query) ?? [];
+}
+
+export async function getListing(orgId: string, id: string) {
+  const supabase = await createClient();
+  return must(await supabase.from("listings").select("*").eq("organization_id", orgId).eq("id", id).maybeSingle());
+}
+
+/** How many applications each listing has, by status. */
+export async function getApplicationCounts(orgId: string) {
+  const supabase = await createClient();
+  const rows =
+    must(await supabase.from("listing_applications").select("listing_id, status").eq("organization_id", orgId).limit(20000)) ?? [];
+  const counts = new Map<string, { total: number; new: number }>();
+  for (const r of rows) {
+    const c = counts.get(r.listing_id) ?? { total: 0, new: 0 };
+    c.total += 1;
+    if (r.status === "new") c.new += 1;
+    counts.set(r.listing_id, c);
+  }
+  return counts;
+}
+
+export const APPLICATION_PAGE = 50;
+
+export async function getApplications(
+  orgId: string,
+  filters: { listingId?: string; kind?: string; status?: string; page?: number },
+) {
+  const supabase = await createClient();
+  let listings = supabase.from("listings").select("id, title, slug, kind").eq("organization_id", orgId);
+  if (filters.kind) listings = listings.eq("kind", filters.kind);
+  const listingRows = must(await listings) ?? [];
+  const byId = new Map(listingRows.map((l) => [l.id, l]));
+
+  let query = supabase
+    .from("listing_applications")
+    .select("*", { count: "exact" })
+    .eq("organization_id", orgId)
+    .order("created_at", { ascending: false });
+  if (filters.listingId) query = query.eq("listing_id", filters.listingId);
+  if (filters.status) query = query.eq("status", filters.status);
+  if (filters.kind) query = query.in("listing_id", listingRows.map((l) => l.id).concat("00000000-0000-0000-0000-000000000000"));
+  const from = Math.max(filters.page ?? 0, 0) * APPLICATION_PAGE;
+  const result = await query.range(from, from + APPLICATION_PAGE - 1);
+  if (result.error) throw new Error(result.error.message);
+  return {
+    total: result.count ?? 0,
+    rows: (result.data ?? []).map((a) => ({ ...a, listing: byId.get(a.listing_id) ?? null })),
+  };
+}
+
+export async function getApplication(orgId: string, id: string) {
+  const supabase = await createClient();
+  const application = must(
+    await supabase.from("listing_applications").select("*").eq("organization_id", orgId).eq("id", id).maybeSingle(),
+  );
+  if (!application) return null;
+  const listing = must(await supabase.from("listings").select("id, title, slug, kind").eq("id", application.listing_id).maybeSingle());
+  return { ...application, listing };
+}
+
+export async function getApiKeys(orgId: string): Promise<ApiKeyRow[]> {
+  const supabase = await createClient();
+  return (
+    must(
+      await supabase
+        .from("api_keys")
+        .select("id, name, kind, prefix, allowed_origins, created_at, last_used_at, revoked_at")
+        .eq("organization_id", orgId)
+        .order("created_at", { ascending: false }),
+    ) ?? []
+  );
+}

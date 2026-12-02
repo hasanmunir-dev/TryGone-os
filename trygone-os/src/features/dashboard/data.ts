@@ -27,9 +27,10 @@ const DAY = 86_400_000;
 export const getToday = cache(async (orgId: string) => {
   const supabase = await createClient();
   const { data } = await supabase.from("organization_settings").select("timezone").eq("organization_id", orgId).maybeSingle();
-  const today = dateIn(safeTimeZone(data?.timezone));
+  const timeZone = safeTimeZone(data?.timezone);
+  const today = dateIn(timeZone);
   const now = Date.now();
-  return { today, now, weekAgo: now - 7 * DAY, monthAgo: now - 30 * DAY, soon: now + 7 * DAY };
+  return { today, timeZone, now, weekAgo: now - 7 * DAY, monthAgo: now - 30 * DAY, soon: now + 7 * DAY };
 });
 
 export type DashTask = {

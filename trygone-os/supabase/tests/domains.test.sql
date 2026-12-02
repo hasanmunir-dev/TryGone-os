@@ -335,7 +335,6 @@ reset role;
 select set_config('request.jwt.claims', '', true);
 select attach_certificate_file((select id from certificates), 'drive-file-0001', 'https://drive.google.com/file/d/drive-file-0001/view');
 select set_config('request.jwt.claims', '', true);
-set local role anon;
 select t_assert((verify_certificate((select verification_code from cert)) ->> 'status') = 'valid', 'valid');
 select t_assert((verify_certificate((select lower(verification_code) from cert)) ->> 'recipient_name') = 'Bob', 'case-insensitive');
 select t_assert(verify_certificate('TG-0000-0000-0000') is null, 'unknown');

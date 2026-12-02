@@ -34,6 +34,8 @@ Run on the **staging** project first, then production. Paste each file into Supa
 | 26 | `20261130000300_profile_details.sql` | date of birth, address and emergency contact, seen by the person and HR only. Without it the profile's "Personal details" section stays off. |
 | 27 | `20261201000100_chat_receipts_alerts.sql` | delivered and seen ticks, unread counts for project chats, mute, browser alerts for every message |
 | 28 | `20261201000200_activity_notifications.sql` | notifications for task changes and comments, projects, sprints, teams, groups, invitations, roles, HR and access requests |
+| 29 | `20261202000100_opportunities_api.sql` | careers, internships, programs and workshops, applications, API keys and the public API. Setup: `docs/opportunities-api.md`. **Required by the current app code.** |
+| 30 | `20261203000100_certificate_api.sql` | certificates verified through the API per organization; closes the anonymous lookup. **Required by the current app code.** |
 
 After applying, `node scripts/check-schema.mjs` compares the live database with these files (read-only).
 

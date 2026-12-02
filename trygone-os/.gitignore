@@ -49,3 +49,6 @@ next-env.d.ts
 
 # supabase cli local state
 supabase/.temp/
+
+#supabase seed files
+/supabase/seed

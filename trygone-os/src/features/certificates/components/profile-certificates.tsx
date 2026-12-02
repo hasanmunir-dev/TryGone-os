@@ -3,6 +3,7 @@ import { PlusIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { MyOrganization } from "@/lib/auth/dal";
+import { getViewerTimeZone } from "@/lib/data/time-zone";
 import { can } from "@/lib/permissions/keys";
 import { getCertificates } from "../queries";
 import { CertificateTable } from "./certificate-table";
@@ -19,7 +20,10 @@ export async function ProfileCertificates({
 }) {
   const issuer = can(org, "certificates.issue");
   // Issuers also see revoked and unfinished ones, to look after them.
-  const rows = await getCertificates(org.id, { userId, publishedOnly: !issuer });
+  const [rows, timeZone] = await Promise.all([
+    getCertificates(org.id, { userId, publishedOnly: !issuer }),
+    getViewerTimeZone(org.id),
+  ]);
 
   return (
     <Card>
@@ -37,6 +41,7 @@ export async function ProfileCertificates({
           rows={rows}
           memberNumbers={new Map([[userId, memberNumber]])}
           manage={issuer}
+          timeZone={timeZone}
           empty="No certificates yet."
         />
       </CardContent>

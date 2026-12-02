@@ -6,6 +6,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { NoAccess, PageHeader } from "@/components/shell/page-header";
 import { getOrganization } from "@/lib/auth/dal";
+import { getViewerTimeZone } from "@/lib/data/time-zone";
+import { formatDateTime } from "@/lib/format";
 import { can } from "@/lib/permissions/keys";
 import { createClient } from "@/lib/supabase/server";
 import { SendTestEmailButton } from "@/features/email/components/send-test-email-button";
@@ -25,8 +27,6 @@ const STATUS_STYLE: Record<Status, string> = {
   failed: "border-transparent bg-destructive/15 text-destructive",
 };
 
-const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
-
 export default function EmailLogsPage({ params }: PageProps<"/o/[orgSlug]/settings/email">) {
   return (
     <div className="mx-auto max-w-6xl">
@@ -42,7 +42,7 @@ async function EmailLogs({ params }: { params: PageProps<"/o/[orgSlug]/settings/
   const org = await getOrganization(orgSlug);
   if (!can(org, "email.view_logs")) return <NoAccess permission="email.view_logs" />;
 
-  const supabase = await createClient();
+  const [supabase, timeZone] = await Promise.all([createClient(), getViewerTimeZone(org.id)]);
   // RLS: "email_logs: email.view_logs reads". Variables are never stored here.
   const { data: logs, error } = await supabase
     .from("email_logs")
@@ -55,7 +55,7 @@ async function EmailLogs({ params }: { params: PageProps<"/o/[orgSlug]/settings/
     <>
       <PageHeader
         title="Email logs"
-        description="Every email sent for this organization, with its latest delivery status from Resend. Times in UTC."
+        description="Every email sent for this organization, with its latest delivery status from Resend. Times in ${timeZone}."
         actions={<SendTestEmailButton orgSlug={org.slug} />}
       />
       {error ? (
@@ -80,7 +80,7 @@ async function EmailLogs({ params }: { params: PageProps<"/o/[orgSlug]/settings/
             <TableBody>
               {logs.map((log) => (
                 <TableRow key={log.id}>
-                  <TableCell className="whitespace-nowrap text-muted-foreground">{dateFormat.format(new Date(log.created_at))}</TableCell>
+                  <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(log.created_at, timeZone)}</TableCell>
                   <TableCell className="max-w-56 truncate">{log.to_email}</TableCell>
                   <TableCell className="max-w-72 truncate" title={log.subject}>{log.subject}</TableCell>
                   <TableCell>

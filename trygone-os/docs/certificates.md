@@ -77,7 +77,7 @@ Changing or removing a template doesn't affect certificates already issued. Remo
 | **Certificates → Generate certificates** | Choose a template and one or many people, set shared details, change values per person, add signatures, preview, generate |
 | **A person's profile** (People → name, or HR → Employees) | Their certificates, and "Generate certificate" for one person |
 | **Certificates** | Your own certificates. Issuers also see all of them, and can revoke |
-| **`/verify`** (public, also on the home page) | Check a certificate ID, view the certificate, download PNG or PDF |
+| **Your website** | Visitors verify a certificate by its ID through the API, with the same key as your listings: see "Verifying certificates on a website" in `opportunities-api.md`. The OS has no public verification page |
 
 Issuing and revoking need the `certificates.issue` permission. Owners, Administrators and Program managers have it; other roles can be given it under **Settings → Roles**.
 
@@ -88,7 +88,7 @@ Issuing and revoking need the `certificates.issue` permission. Owners, Administr
 - The database assigns the certificate ID (`TG-XXXX-XXXX-XXXX`, random), then the browser draws the PNG and the server saves it to Drive as `Name - member ID - certificate ID.png`, in a folder per organization.
 - A certificate is published (visible, verifiable, holder notified by app and email) only once the file is in Drive.
 - An issued certificate can't be edited. To correct one, revoke it and generate a new one.
-- Anyone with the Drive link can open the file. Revoking stops the app serving it and marks it revoked on `/verify`, but a copy opened through the Drive link stays until you delete the file in Drive.
+- Anyone with the Drive link can open the file. Revoking stops the app serving it and reports it as revoked through the API, but a copy opened through the Drive link stays until you delete the file in Drive.
 - The PDF is made from the PNG when downloaded. Only the PNG is stored.
 - Signature images are drawn onto the certificate and not stored separately.
 

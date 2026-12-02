@@ -17,6 +17,7 @@ import { TypeIcon } from "@/features/projects/components/task-bits";
 import { getLabels, getProject, getProjectPeople, getSprints, getStatuses, getTask } from "@/features/projects/queries";
 import { Badge } from "@/components/ui/badge";
 import { getCurrentUser } from "@/lib/auth/dal";
+import { getViewerTimeZone } from "@/lib/data/time-zone";
 import { formatDateTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Task" };
@@ -58,7 +59,7 @@ async function Task({ params }: Pick<Props, "params">) {
   const { orgSlug, projectKey, number } = await params;
   if (!/^\d{1,9}$/.test(number)) notFound();
   const { org, project, canWrite, canManage } = await getProject(orgSlug, projectKey);
-  const [{ task, subtasks, comments, activity, parent, files, names, avatars }, statuses, everyone, user, sprints, labels] =
+  const [{ task, subtasks, comments, activity, parent, files, names, avatars }, statuses, everyone, user, sprints, labels, timeZone] =
     await Promise.all([
       getTask(project.id, Number(number)),
       getStatuses(project.id),
@@ -66,6 +67,7 @@ async function Task({ params }: Pick<Props, "params">) {
       getCurrentUser(),
       org.isExternal ? [] : getSprints(project.id),
       org.isExternal ? [] : getLabels(org.id),
+      getViewerTimeZone(org.id),
     ]);
   // Clients see their own side only; staff appear as the organization's team.
   const people = org.isExternal ? everyone.filter((p) => p.isExternal) : everyone;
@@ -154,7 +156,7 @@ async function Task({ params }: Pick<Props, "params">) {
                         <div className="flex flex-wrap items-center gap-x-2 text-sm">
                           <span className="font-medium">{name}</span>
                           <span className="text-xs text-muted-foreground">
-                            {formatDateTime(c.created_at)}
+                            {formatDateTime(c.created_at, timeZone)}
                             {c.edited_at ? " · edited" : ""}
                           </span>
                           {org.isExternal ? null : c.is_internal ? (
@@ -185,7 +187,7 @@ async function Task({ params }: Pick<Props, "params">) {
                 {activity.map((a) => (
                   <li key={a.id}>
                     {a.actor_id ? (names.get(a.actor_id) ?? "Someone") : "System"} {describe(a.action, a.changes, names)} ·{" "}
-                    <span className="text-xs">{formatDateTime(a.created_at)}</span>
+                    <span className="text-xs">{formatDateTime(a.created_at, timeZone)}</span>
                   </li>
                 ))}
               </ul>

@@ -16,7 +16,6 @@ import { ConfirmButton } from "@/components/forms/confirm-button";
 import { Dropdown } from "@/components/forms/dropdown";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { UserAvatar } from "@/components/shell/user-avatar";
-import { formatDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { addPeopleToConversation, leaveConversation } from "../actions";
 import { refreshChatUnread } from "../chat-store";
@@ -42,7 +41,8 @@ export type ChatPerson = { userId: string; name: string; avatarPath?: string | n
 export type DetailsTab = "info" | "media" | "search";
 
 const KIND = { direct: "Direct message", group: "Group", channel: "Channel", project: "Project discussion" };
-const clockFormat = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const startedFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const clockFormat =new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function ChatDetails({
   tab,
@@ -181,7 +181,7 @@ function About({ conversationId, info }: Props) {
           {info.kind === "group" || info.kind === "channel" ? (
             <p className="break-words">{data.topic || <span className="text-muted-foreground">No topic.</span>}</p>
           ) : null}
-          <p className="text-xs text-muted-foreground">Started {formatDate(data.created_at)}</p>
+          <p className="text-xs text-muted-foreground">Started {startedFormat.format(new Date(data.created_at))}</p>
           {editable ? (
             <Button size="xs" variant="outline" onClick={() => setDraft({ name: data.name ?? "", topic: data.topic ?? "" })}>
               Edit name and topic

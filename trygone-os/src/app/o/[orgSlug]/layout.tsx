@@ -67,7 +67,7 @@ async function OrganizationShell({ params, children }: { params: Promise<{ orgSl
           <RefreshButton orgSlug={current.slug} />
           <NotificationsBell userId={user.id} organizationId={current.id} />
         </header>
-        <div className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</div>
+        <div className="min-w-0 max-w-full flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</div>
       </SidebarInset>
     </SidebarProvider>
   );

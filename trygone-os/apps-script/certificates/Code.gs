@@ -1,7 +1,8 @@
 /**
  * TryGone OS certificate storage.
  *
- * Saves certificate PNGs to your Google Drive and gives them back to the app.
+ * Saves certificate PNGs and applicants' CVs to your Google Drive and gives them
+ * back to the app. CVs are kept private: no sharing link, only the app can read them.
  * Setup: docs/certificates.md.
  *
  *  1. Paste this file into a new project at script.google.com.
@@ -34,6 +35,7 @@ function doPost(e) {
     const secret = PropertiesService.getScriptProperties().getProperty("SECRET");
     if (!secret || body.secret !== secret) return reply({ ok: false, error: "unauthorized" });
     if (body.action === "upload") return reply(upload(body));
+    if (body.action === "upload_private") return reply(uploadPrivate(body));
     if (body.action === "download") return reply(download(body));
     if (body.action === "trash") return reply(trash(body));
     return reply({ ok: false, error: "unknown action" });
@@ -96,26 +98,60 @@ function upload(body) {
   return { ok: true, fileId: file.getId(), url: file.getUrl() };
 }
 
-/** Only files inside our folder can be read or removed. */
+const PRIVATE_TYPES = {
+  pdf: "application/pdf",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+};
+const MAX_PRIVATE_BYTES = 5 * 1024 * 1024;
+
+/**
+ * Applicants' files. Saved in Applications / <organization> / <listing>, never
+ * shared: only this script (and so the app) can open them.
+ * body: { fileName, folder: ["Organization", "Listing"], mimeType, base64 }
+ */
+function uploadPrivate(body) {
+  const extension = String(body.fileName || "").split(".").pop().toLowerCase();
+  const mimeType = PRIVATE_TYPES[extension];
+  if (!mimeType) return { ok: false, error: "only PDF, DOC and DOCX files can be saved" };
+  const bytes = Utilities.base64Decode(body.base64);
+  if (bytes.length > MAX_PRIVATE_BYTES) return { ok: false, error: "file too large" };
+  let folder = childFolder(rootFolder(), "Applications");
+  const path = Array.isArray(body.folder) ? body.folder.slice(0, 3) : [];
+  for (let i = 0; i < path.length; i++) folder = childFolder(folder, clean(path[i], "Other"));
+  const file = folder.createFile(Utilities.newBlob(bytes, mimeType, clean(body.fileName, "cv." + extension)));
+  return { ok: true, fileId: file.getId(), url: file.getUrl() };
+}
+
+/** Only files inside our folder, at any depth, can be read or removed. */
 function ownFile(fileId) {
   const file = DriveApp.getFileById(String(fileId));
   const rootId = PropertiesService.getScriptProperties().getProperty("FOLDER_ID");
-  const parents = file.getParents();
-  while (parents.hasNext()) {
-    const parent = parents.next();
-    if (parent.getId() === rootId) return file;
-    const above = parent.getParents();
-    while (above.hasNext()) {
-      if (above.next().getId() === rootId) return file;
+  let level = [file];
+  for (let depth = 0; depth < 6 && level.length; depth++) {
+    const next = [];
+    for (let i = 0; i < level.length; i++) {
+      const parents = level[i].getParents();
+      while (parents.hasNext()) {
+        const parent = parents.next();
+        if (parent.getId() === rootId) return file;
+        next.push(parent);
+      }
     }
+    level = next;
   }
-  throw new Error("not a certificate file");
+  throw new Error("not one of our files");
 }
 
 function download(body) {
   const file = ownFile(body.fileId);
   if (file.isTrashed()) return { ok: false, error: "the file was removed from Drive" };
-  return { ok: true, base64: Utilities.base64Encode(file.getBlob().getBytes()) };
+  return {
+    ok: true,
+    base64: Utilities.base64Encode(file.getBlob().getBytes()),
+    name: file.getName(),
+    mimeType: file.getMimeType(),
+  };
 }
 
 function trash(body) {

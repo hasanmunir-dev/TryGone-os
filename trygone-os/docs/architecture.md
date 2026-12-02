@@ -194,7 +194,7 @@ The worker connects to Postgres directly (Supavisor session pooler) as a dedicat
 ## 6. Security model (summary)
 
 - Supabase Auth is the only identity provider. Auth emails go through Resend SMTP.
-- RLS on every table; `anon` has **no** table privileges (only the `get_invitation` and `verify_certificate` RPCs).
+- RLS on every table; `anon` has **no** table privileges (only the `get_invitation` RPC; certificates are verified through the keyed `/api/v1`).
 - Permissions are per organization via roles. A user's profile never carries a role. See [rbac-matrix.md](rbac-matrix.md).
 - Invitation tokens are 256-bit random, stored as SHA-256 only, single-use, expire, and are bound to the invited email.
 - Rate limits for sensitive RPCs (`private.check_rate_limit`), plus Supabase Auth's own rate limits.
