@@ -5,6 +5,10 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/shell/page-header";
+import { SearchFilter, SelectFilter } from "@/components/filters/controls";
+import { FilterBar, ListArea, Results } from "@/components/filters/list";
+import { Pagination } from "@/components/filters/pagination";
+import { choiceParam, pageParam, textParam } from "@/lib/list-params";
 import { getEmailOperations } from "@/features/platform/queries";
 import { dispatchEmailsNow, requeueFailedEmails } from "@/features/platform/actions";
 import { AdminActionButton } from "@/features/platform/components/admin-action-button";
@@ -12,18 +16,28 @@ import { fmtDateTime, Stat } from "@/features/platform/components/format";
 
 export const metadata: Metadata = { title: "Email" };
 
-export default function AdminEmailPage() {
+const STATUSES = ["accepted", "sent", "delivered", "delivery_delayed", "bounced", "complained", "failed"] as const;
+
+export default function AdminEmailPage({ searchParams }: PageProps<"/admin/email">) {
   return (
     <div className="mx-auto max-w-6xl">
       <Suspense fallback={<Skeleton className="h-96 w-full" />}>
-        <EmailOps />
+        <EmailOps searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function EmailOps() {
-  const { outbox, failed, logs, suppressed } = await getEmailOperations();
+async function EmailOps({ searchParams }: Pick<PageProps<"/admin/email">, "searchParams">) {
+  const query = await searchParams;
+  const q = textParam(query, "q");
+  const status = choiceParam(query, "status", STATUSES);
+  const { outbox, failed, logs, suppressed } = await getEmailOperations({
+    failedPage: pageParam(query, "failedPage"),
+    page: pageParam(query),
+    search: q,
+    status,
+  });
 
   return (
     <>
@@ -63,8 +77,8 @@ async function EmailOps() {
         <Stat label="Suppressed addresses" value={suppressed} hint="bounced or complained" />
       </div>
 
-      {failed.length ? (
-        <section className="mb-8">
+      {failed.total ? (
+        <section className="group/list mb-8">
           <h2 className="mb-3 font-serif text-2xl">Failed emails</h2>
           <div className="overflow-x-auto rounded-lg border bg-card">
             <Table>
@@ -77,7 +91,7 @@ async function EmailOps() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {failed.map((f) => (
+                {failed.rows.map((f) => (
                   <TableRow key={f.id}>
                     <TableCell className="whitespace-nowrap text-muted-foreground">{fmtDateTime(f.created_at)}</TableCell>
                     <TableCell><code className="text-xs">{f.template}</code></TableCell>
@@ -88,11 +102,23 @@ async function EmailOps() {
               </TableBody>
             </Table>
           </div>
+          <Pagination {...failed} param="failedPage" />
         </section>
       ) : null}
 
       <section>
-        <h2 className="mb-3 font-serif text-2xl">Recent deliveries</h2>
+        <h2 className="mb-3 font-serif text-2xl">Deliveries</h2>
+        <ListArea>
+          <FilterBar>
+            <SearchFilter value={q} label="Search recipient or subject" />
+            <SelectFilter
+              name="status"
+              label="Filter by status"
+              value={status ?? ""}
+              options={[{ value: "", label: "Any status" }, ...STATUSES.map((s) => ({ value: s, label: s.replace("_", " ") }))]}
+            />
+          </FilterBar>
+          <Results>
         <div className="overflow-x-auto rounded-lg border bg-card">
           <Table>
             <TableHeader>
@@ -105,12 +131,12 @@ async function EmailOps() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {logs.length === 0 ? (
+              {logs.rows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">No emails yet.</TableCell>
+                  <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">{q || status ? "Nothing matches these filters." : "No emails yet."}</TableCell>
                 </TableRow>
               ) : (
-                logs.map((l) => (
+                logs.rows.map((l) => (
                   <TableRow key={l.id}>
                     <TableCell className="whitespace-nowrap text-muted-foreground">{fmtDateTime(l.created_at)}</TableCell>
                     <TableCell className="max-w-40 truncate">{l.organization?.name ?? "—"}</TableCell>
@@ -131,6 +157,9 @@ async function EmailOps() {
             </TableBody>
           </Table>
         </div>
+            <Pagination {...logs} />
+          </Results>
+        </ListArea>
       </section>
     </>
   );

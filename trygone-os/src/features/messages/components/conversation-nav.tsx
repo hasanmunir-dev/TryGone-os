@@ -4,6 +4,8 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { BellOffIcon, FolderKanbanIcon, HashIcon, LockIcon, UserIcon, UsersIcon } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { mergeSearch, useLiveSearch } from "@/components/filters/use-url-filters";
 import { changedRecord, changedTable, useTopics } from "@/lib/realtime/topics";
 import { cn } from "@/lib/utils";
 import { useChatUnread } from "../chat-store";
@@ -58,6 +60,9 @@ export function ConversationList({
 }) {
   const router = useRouter();
   const current = usePathname();
+  // The search is in the URL and stays while moving between conversations.
+  const [search, setSearch] = useLiveSearch("chat");
+  const keep = search ? mergeSearch("", { chat: search }) : "";
   const counts = useChatUnread(organizationId);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Messages that arrived since the server rendered this list.
@@ -103,7 +108,8 @@ export function ConversationList({
         muted: known?.muted ?? c.muted,
       };
     })
-    .sort((a, b) => (b.lastMessageAt ?? "").localeCompare(a.lastMessageAt ?? ""));
+    .sort((a, b) => (b.lastMessageAt ?? "").localeCompare(a.lastMessageAt ?? ""))
+    .filter((c) => c.title.toLowerCase().includes(search.trim().toLowerCase()));
   const member = items.filter((c) => c.isMember && !c.projectKey);
 
   const section = (title: string, list: ConversationSummary[], empty?: string) =>
@@ -128,7 +134,7 @@ export function ConversationList({
               return (
                 <li key={c.id}>
                   <Link
-                    href={href}
+                    href={`${href}${keep}`}
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "flex items-center gap-2 rounded-md px-2 py-1.5 text-sm",
@@ -164,11 +170,20 @@ export function ConversationList({
 
   return (
     <>
+      <Input
+        type="search"
+        aria-label="Search conversations"
+        placeholder="Search conversations"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        className="bg-background"
+      />
+      {search && !items.length ? <p className="px-2 text-sm text-muted-foreground">No conversations match.</p> : null}
       {section("Channels", member.filter((c) => c.kind === "channel"))}
       {section(
         "Direct messages and groups",
         member.filter((c) => c.kind !== "channel"),
-        showEmptyDirect ? "No conversations yet." : undefined,
+        showEmptyDirect && !search ? "No conversations yet." : undefined,
       )}
       {section("Projects", items.filter((c) => c.projectKey))}
       {section("Channels you can join", items.filter((c) => c.kind === "channel" && !c.isMember && !c.isPrivate))}

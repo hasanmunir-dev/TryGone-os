@@ -6,36 +6,41 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { ActionButton } from "@/components/forms/action-button";
 import { FormDialog } from "@/components/forms/form-dialog";
+import { SelectFilter } from "@/components/filters/controls";
+import { Results } from "@/components/filters/list";
+import { Pagination } from "@/components/filters/pagination";
 import { checkIn, checkOut, requestLeave } from "@/features/hr/actions";
 import { LeaveTable } from "@/features/hr/components/leave-table";
 import { hoursBetween, timeIn } from "@/features/hr/dates";
 import { ATTENDANCE_STATUSES, label, RECORD_KINDS } from "@/features/hr/meta";
 import {
+  getAttendancePage,
   getEmploymentRecords,
   getHolidays,
   getHrContext,
   getLeaveBalances,
-  getLeaveRequests,
+  getLeaveRequestPage,
   getLeaveTypes,
   getMyAttendance,
 } from "@/features/hr/queries";
 import { formatDate } from "@/lib/format";
+import { choiceParam, pageParam } from "@/lib/list-params";
 import { can } from "@/lib/permissions/keys";
 
 export const metadata: Metadata = { title: "My HR" };
 
 type Props = PageProps<"/o/[orgSlug]/hr">;
 
-export default function MyHrPage({ params }: Props) {
+export default function MyHrPage({ params, searchParams }: Props) {
   return (
     <Suspense fallback={<Skeleton className="h-96 w-full" />}>
-      <MyHr params={params} />
+      <MyHr params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function MyHr({ params }: Pick<Props, "params">) {
-  const { orgSlug } = await params;
+async function MyHr({ params, searchParams }: Props) {
+  const [{ orgSlug }, query] = await Promise.all([params, searchParams]);
   const { org, user, today, timeZone } = await getHrContext(orgSlug);
   if (!org.membershipId) {
     return (
@@ -45,13 +50,15 @@ async function MyHr({ params }: Pick<Props, "params">) {
       </p>
     );
   }
-  const [attendance, types, balances, requests, holidays, records] = await Promise.all([
+  const status = choiceParam(query, "status", ["pending", "approved", "rejected", "cancelled"]);
+  const [attendance, types, balances, requests, holidays, records, days] = await Promise.all([
     getMyAttendance(org.id, user.id),
     getLeaveTypes(org.id),
     getLeaveBalances(org.id, user.id, Number(today.slice(0, 4))),
-    getLeaveRequests(org.id, { userId: user.id }),
+    getLeaveRequestPage(org.id, { userId: user.id, statuses: status && [status] }, pageParam(query), 10),
     getHolidays(org.id, today),
     getEmploymentRecords(org.id, user.id),
+    getAttendancePage(org.id, user.id, pageParam(query, "attendancePage"), 14),
   ]);
   const todays = attendance.find((a) => a.work_date === today);
   // An unfinished day from before midnight can still be checked out.
@@ -122,7 +129,7 @@ async function MyHr({ params }: Pick<Props, "params">) {
             />
           ) : null}
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="group/list space-y-4">
           <ul className="grid gap-3 sm:grid-cols-3">
             {balances.map((b) => (
               <li key={b.id} className="rounded-lg border p-3">
@@ -138,13 +145,30 @@ async function MyHr({ params }: Pick<Props, "params">) {
               </li>
             ))}
           </ul>
-          <LeaveTable
-            requests={requests}
-            typeNames={new Map(types.map((t) => [t.id, t.name]))}
-            currentUserId={user.id}
-            canDecide={can(org, "leave.approve")}
-            empty="You haven't requested any leave."
-          />
+          {requests.total || status ? (
+            <SelectFilter
+              name="status"
+              label="Filter my requests by status"
+              value={status ?? ""}
+              options={[
+                { value: "", label: "Any status" },
+                { value: "pending", label: "Pending" },
+                { value: "approved", label: "Approved" },
+                { value: "rejected", label: "Rejected" },
+                { value: "cancelled", label: "Cancelled" },
+              ]}
+            />
+          ) : null}
+          <Results>
+            <LeaveTable
+              requests={requests.rows}
+              typeNames={new Map(types.map((t) => [t.id, t.name]))}
+              currentUserId={user.id}
+              canDecide={can(org, "leave.approve")}
+              empty={status ? "No requests with this status." : "You haven't requested any leave."}
+            />
+            <Pagination {...requests} />
+          </Results>
         </CardContent>
       </Card>
 
@@ -153,10 +177,10 @@ async function MyHr({ params }: Pick<Props, "params">) {
           <CardHeader>
             <CardTitle className="font-serif text-xl font-normal">Recent attendance</CardTitle>
           </CardHeader>
-          <CardContent>
-            {attendance.length ? (
+          <CardContent className="group/list">
+            {days.total ? (
               <ul className="divide-y text-sm">
-                {attendance.map((a) => (
+                {days.rows.map((a) => (
                   <li key={a.id} className="flex justify-between gap-2 py-1.5">
                     <span>{formatDate(a.work_date)}</span>
                     <span className="text-muted-foreground">
@@ -170,6 +194,7 @@ async function MyHr({ params }: Pick<Props, "params">) {
             ) : (
               <p className="text-sm text-muted-foreground">Nothing recorded yet.</p>
             )}
+            <Pagination {...days} param="attendancePage" />
           </CardContent>
         </Card>
         <div className="space-y-6">

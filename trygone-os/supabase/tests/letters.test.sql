@@ -140,3 +140,71 @@ select t_as('00000000-0000-0000-0000-0000000000b3');
 set local role authenticated;
 update certificates set revoked_at = now(), revoked_reason = 'Withdrawn';
 select t_assert((select count(*) from certificates where revoked_at is not null) = 3, 'revoked');
+
+-- TEST: a candidate's letter becomes theirs when they accept the invitation
+insert into auth.users (id, email, email_confirmed_at)
+  values ('00000000-0000-0000-0000-0000000000c1', 'Hire@Example.com', now());
+select t_as('00000000-0000-0000-0000-0000000000b3');
+set local role authenticated;
+insert into certificates (organization_id, template_id, title, recipient_name, recipient_email)
+  values (t_org(), t_template('Offer'), 'Offer Letter', 'Hired Person', '  HIRE@example.com ');
+select t_assert((select user_id is null and recipient_email = 'hire@example.com'
+                   from certificates where recipient_name = 'Hired Person'), 'stored tidy and unlinked');
+select t_as('00000000-0000-0000-0000-0000000000a1');
+create temp table tok on commit drop as
+  select * from create_invitation(t_org(), 'hire@example.com', array[t_role('employee')]);
+select t_as('00000000-0000-0000-0000-0000000000c1');
+select accept_invitation((select token from tok));
+select t_assert((select user_id = '00000000-0000-0000-0000-0000000000c1'
+                   from certificates where recipient_name = 'Hired Person'), 'linked on joining');
+select t_assert((select count(*) from certificates) = 1, 'they see their letter and no other');
+
+-- TEST: an email of a current member links at once; clients get no letters
+insert into auth.users (id, email, email_confirmed_at)
+  values ('00000000-0000-0000-0000-0000000000c2', 'client@example.com', now());
+select t_as('00000000-0000-0000-0000-0000000000b3');
+set local role authenticated;
+insert into certificates (organization_id, template_id, title, recipient_name, recipient_email) values
+  (t_org(), t_template('Offer'), 'Offer Letter', 'Typed Member', 'mate@acme.com'),
+  (t_org(), t_template('Offer'), 'Offer Letter', 'Client Person', 'client@example.com');
+select t_assert((select user_id = '00000000-0000-0000-0000-0000000000b2'
+                   from certificates where recipient_name = 'Typed Member'), 'linked on issue');
+reset role;
+select t_join('00000000-0000-0000-0000-0000000000c2', 'client');
+select t_assert((select user_id is null from certificates where recipient_name = 'Client Person'), 'client not linked');
+
+-- TEST: HR links a letter by hand, and the person is told
+select t_as('00000000-0000-0000-0000-0000000000b3');
+set local role authenticated;
+select link_letter((select id from certificates where recipient_name = 'New Candidate'), '00000000-0000-0000-0000-0000000000b2');
+select t_assert((select user_id = '00000000-0000-0000-0000-0000000000b2'
+                   from certificates where recipient_name = 'New Candidate'), 'linked');
+reset role;
+select t_assert((select count(*) from notifications where user_id = '00000000-0000-0000-0000-0000000000b2'
+                  and type = 'hr.letter_issued') = 1, 'told');
+
+-- TEST: a linked letter cannot be moved to someone else
+-- EXPECT ERROR: already linked
+select t_as('00000000-0000-0000-0000-0000000000b3');
+set local role authenticated;
+select link_letter((select id from certificates where recipient_name = 'Staff Person'), '00000000-0000-0000-0000-0000000000b2');
+
+-- TEST: a colleague cannot link a letter to themselves
+-- EXPECT ERROR: cannot link
+select set_config('t.letter', (select id::text from certificates where recipient_name = 'New Candidate'), true);
+select t_as('00000000-0000-0000-0000-0000000000b2');
+set local role authenticated;
+select link_letter(current_setting('t.letter')::uuid, '00000000-0000-0000-0000-0000000000b2');
+
+-- TEST: nor can another organization
+-- EXPECT ERROR: cannot link
+select set_config('t.letter', (select id::text from certificates where recipient_name = 'New Candidate'), true);
+select t_as('00000000-0000-0000-0000-0000000000d1');
+set local role authenticated;
+select link_letter(current_setting('t.letter')::uuid, '00000000-0000-0000-0000-0000000000d1');
+
+-- TEST: the email cannot be changed afterwards
+-- EXPECT ERROR: cannot be edited
+select t_as('00000000-0000-0000-0000-0000000000b3');
+set local role authenticated;
+update certificates set recipient_email = 'mate@acme.com' where recipient_name = 'New Candidate';

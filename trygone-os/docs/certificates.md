@@ -113,6 +113,8 @@ Letters are saved with the Apps Script action `upload_private`. If your deployed
 ### What differs from certificates
 
 - A letter can be for a member, someone who has left, or a name typed in (a candidate). Typed-in people get no notification: download the PDF and send it yourself.
+- Add a candidate's email and the letter appears on their profile when they join with that address (or at once if a member already has it). **Invite** on the Letters list opens the invite form with the address filled in.
+- Without an email, or if they joined with another one, use **Link to member** on the Letters list. A letter is linked once and cannot be moved. Needs migration `20261208000100`.
 - `{{position}}`, `{{department}}`, `{{start_date}}` and `{{end_date}}` start from the member's HR record when the shared box is empty.
 - The file is a PDF, saved in Drive **without** a sharing link, in `Applications / Letters - <organization>`.
 - Members get an in-app notification, no email.

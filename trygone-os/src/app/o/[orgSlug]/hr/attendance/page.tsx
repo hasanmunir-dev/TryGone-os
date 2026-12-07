@@ -2,16 +2,18 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { DatePicker } from "@/components/forms/date-picker";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FormDialog } from "@/components/forms/form-dialog";
+import { DateFilter, SearchFilter, SelectFilter } from "@/components/filters/controls";
+import { FilterBar, ListArea, NoMatches, Results } from "@/components/filters/list";
+import { Pagination } from "@/components/filters/pagination";
 import { correctAttendance } from "@/features/hr/actions";
 import { hoursBetween, timeIn } from "@/features/hr/dates";
 import { ATTENDANCE_STATUSES, label, options } from "@/features/hr/meta";
 import { getAttendance, getHrContext } from "@/features/hr/queries";
 import { getDirectory } from "@/features/members/directory";
+import { choiceParam, matches, pageParam, paginate, textParam } from "@/lib/list-params";
 import { can } from "@/lib/permissions/keys";
 
 export const metadata: Metadata = { title: "Attendance" };
@@ -41,20 +43,33 @@ async function Attendance({ params, searchParams }: Props) {
     (p) => !p.isExternal && (seesEveryone || hr.reportIds.includes(p.userId) || p.userId === hr.user.id),
   );
   const canCorrect = can(org, "attendance.manage");
+  const q = textParam(query, "q");
+  const status = choiceParam(query, "status", [...Object.keys(ATTENDANCE_STATUSES), "missing"]);
+  const page = paginate(
+    people.filter(
+      (p) => matches(q, p.name, p.email) && (!status || (byUser.get(p.userId)?.status ?? "missing") === status),
+    ),
+    pageParam(query),
+  );
 
   return (
-    <div className="space-y-4">
-      <form className="flex items-end gap-2">
-        <div className="text-sm">
-          <label htmlFor="attendance-date" className="mb-1 block font-medium">
-            Date
-          </label>
-          <DatePicker id="attendance-date" name="date" defaultValue={date} key={date} className="w-44" />
-        </div>
-        <Button type="submit" variant="outline">
-          Show
-        </Button>
-      </form>
+    <ListArea>
+      <FilterBar>
+        <DateFilter name="date" label="Date" value={date} />
+        <SearchFilter value={q} label="Search people" />
+        <SelectFilter
+          name="status"
+          label="Filter by status"
+          value={status ?? ""}
+          options={[
+            { value: "", label: "Any status" },
+            ...options(ATTENDANCE_STATUSES),
+            { value: "missing", label: "Not recorded" },
+          ]}
+        />
+      </FilterBar>
+      <Results>
+        {page.total ? (
       <div className="overflow-x-auto rounded-lg border bg-card">
         <Table>
           <TableHeader>
@@ -68,7 +83,7 @@ async function Attendance({ params, searchParams }: Props) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {people.map((p) => {
+            {page.rows.map((p) => {
               const r = byUser.get(p.userId);
               const checkInTime = r?.check_in_at ? timeIn(timeZone, r.check_in_at) : "";
               const checkOutTime = r?.check_out_at ? timeIn(timeZone, r.check_out_at) : "";
@@ -119,6 +134,11 @@ async function Attendance({ params, searchParams }: Props) {
           </TableBody>
         </Table>
       </div>
-    </div>
+        ) : (
+          <NoMatches />
+        )}
+        <Pagination {...page} />
+      </Results>
+    </ListArea>
   );
 }

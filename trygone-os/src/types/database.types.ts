@@ -665,6 +665,7 @@ export type Database = {
           organization_id: string
           pdf_path: string | null
           program_id: string | null
+          recipient_email: string | null
           recipient_name: string
           revoked_at: string | null
           revoked_reason: string | null
@@ -689,6 +690,7 @@ export type Database = {
           organization_id: string
           pdf_path?: string | null
           program_id?: string | null
+          recipient_email?: string | null
           recipient_name: string
           revoked_at?: string | null
           revoked_reason?: string | null
@@ -713,6 +715,7 @@ export type Database = {
           organization_id?: string
           pdf_path?: string | null
           program_id?: string | null
+          recipient_email?: string | null
           recipient_name?: string
           revoked_at?: string | null
           revoked_reason?: string | null
@@ -5467,6 +5470,10 @@ export type Database = {
         Returns: string
       }
       job_is_authorized: { Args: { p_job_id: string }; Returns: boolean }
+      link_letter: {
+        Args: { p_certificate_id: string; p_user_id: string }
+        Returns: undefined
+      }
       conversation_receipts: {
         Args: { p_conversation_id: string }
         Returns: {

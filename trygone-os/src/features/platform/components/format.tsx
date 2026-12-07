@@ -25,20 +25,3 @@ export function Stat({ label, value, hint }: { label: string; value: number | st
     </div>
   );
 }
-
-/** Previous/next links that keep the current filters. */
-export function Pager({ page, pageSize, total, href }: { page: number; pageSize: number; total: number; href: (page: number) => string }) {
-  const pages = Math.max(1, Math.ceil(total / pageSize));
-  if (pages <= 1) return null;
-  return (
-    <div className="mt-4 flex items-center justify-between text-sm text-muted-foreground">
-      <span>
-        Page {page} of {pages} · {total} total
-      </span>
-      <span className="flex gap-3">
-        {page > 1 ? <a className="text-primary hover:underline" href={href(page - 1)}>← Previous</a> : null}
-        {page < pages ? <a className="text-primary hover:underline" href={href(page + 1)}>Next →</a> : null}
-      </span>
-    </div>
-  );
-}

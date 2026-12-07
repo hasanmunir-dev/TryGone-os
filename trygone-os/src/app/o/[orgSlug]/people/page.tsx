@@ -7,12 +7,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/shell/page-header";
 import { UserAvatar } from "@/components/shell/user-avatar";
+import { SearchFilter, SelectFilter } from "@/components/filters/controls";
+import { FilterBar, ListArea, NoMatches, Results } from "@/components/filters/list";
+import { Pagination } from "@/components/filters/pagination";
 import { InviteForm } from "@/features/members/components/invite-form";
 import { InvitationActions, MemberRoleSelect, RemoveMemberButton } from "@/features/members/components/member-controls";
 import { getManagedProjects, getMembers, getPendingInvitations, getRoleOptions } from "@/features/members/queries";
 import { getCurrentUser, getInternalOrganization } from "@/lib/auth/dal";
 import { getViewerTimeZone } from "@/lib/data/time-zone";
 import { formatDate } from "@/lib/format";
+import { choiceParam, idParam, matches, pageParam, paginate, textParam } from "@/lib/list-params";
 import { can } from "@/lib/permissions/keys";
 
 export const metadata: Metadata = { title: "People" };
@@ -41,6 +45,20 @@ async function People({ params, searchParams }: PageProps<"/o/[orgSlug]/people">
   ]);
   const roleName = new Map(roles.map((r) => [r.id, r.name]));
   const asText = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
+  // `role` and `project` already fill in the invite form, so these differ.
+  const q = textParam(query, "q");
+  const memberRole = idParam(query, "memberRole");
+  const memberStatus = choiceParam(query, "status", ["active", "suspended"]);
+  const memberPage = paginate(
+    members.filter(
+      (m) =>
+        matches(q, m.name, m.email, m.memberNumber) &&
+        (!memberRole || m.roleIds.includes(memberRole)) &&
+        (!memberStatus || m.status === memberStatus),
+    ),
+    pageParam(query),
+  );
+  const invitePage = paginate(invitations, pageParam(query, "invitesPage"), 10);
 
   return (
     <div className="space-y-6">
@@ -52,6 +70,9 @@ async function People({ params, searchParams }: PageProps<"/o/[orgSlug]/people">
           </CardHeader>
           <CardContent>
             <InviteForm
+              // Arriving from a letter fills in the address.
+              key={asText(query.email) ?? ""}
+              defaultEmail={asText(query.email)?.slice(0, 320)}
               orgSlug={org.slug}
               roles={roles}
               projects={projects}
@@ -67,7 +88,7 @@ async function People({ params, searchParams }: PageProps<"/o/[orgSlug]/people">
           <CardHeader>
             <CardTitle className="font-serif text-xl font-normal">Pending invitations</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="group/list">
             <div className="overflow-x-auto rounded-lg border">
               <Table>
                 <TableHeader>
@@ -79,7 +100,7 @@ async function People({ params, searchParams }: PageProps<"/o/[orgSlug]/people">
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {invitations.map((i) => (
+                  {invitePage.rows.map((i) => (
                     <TableRow key={i.id}>
                       <TableCell className="font-medium">{i.email}</TableCell>
                       <TableCell>{i.roleIds.map((id) => roleName.get(id)).join(", ")}</TableCell>
@@ -94,6 +115,7 @@ async function People({ params, searchParams }: PageProps<"/o/[orgSlug]/people">
                 </TableBody>
               </Table>
             </div>
+            <Pagination {...invitePage} param="invitesPage" />
           </CardContent>
         </Card>
       ) : null}
@@ -106,6 +128,28 @@ async function People({ params, searchParams }: PageProps<"/o/[orgSlug]/people">
           </CardDescription>
         </CardHeader>
         <CardContent>
+          <ListArea>
+            <FilterBar>
+              <SearchFilter value={q} label="Search name, email or ID" />
+              <SelectFilter
+                name="memberRole"
+                label="Filter by role"
+                value={memberRole ?? ""}
+                options={[{ value: "", label: "All roles" }, ...roles.map((r) => ({ value: r.id, label: r.name }))]}
+              />
+              <SelectFilter
+                name="status"
+                label="Filter by status"
+                value={memberStatus ?? ""}
+                options={[
+                  { value: "", label: "Any status" },
+                  { value: "active", label: "Active" },
+                  { value: "suspended", label: "Suspended" },
+                ]}
+              />
+            </FilterBar>
+            <Results>
+          {memberPage.total ? (
           <div className="overflow-x-auto rounded-lg border">
             <Table>
               <TableHeader>
@@ -118,7 +162,7 @@ async function People({ params, searchParams }: PageProps<"/o/[orgSlug]/people">
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {members.map((m) => (
+                {memberPage.rows.map((m) => (
                   <TableRow key={m.membershipId}>
                     <TableCell>
                       <div className="flex items-center gap-3">
@@ -173,6 +217,12 @@ async function People({ params, searchParams }: PageProps<"/o/[orgSlug]/people">
               </TableBody>
             </Table>
           </div>
+          ) : (
+            <NoMatches />
+          )}
+              <Pagination {...memberPage} />
+            </Results>
+          </ListArea>
         </CardContent>
       </Card>
     </div>

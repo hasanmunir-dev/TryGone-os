@@ -1,20 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { SearchIcon } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/shell/page-header";
-import { cn } from "@/lib/utils";
+import { PillFilter, SearchFilter } from "@/components/filters/controls";
+import { ListArea, Results } from "@/components/filters/list";
+import { Pagination } from "@/components/filters/pagination";
 import { listOrganizations, type OrgStatusFilter } from "@/features/platform/queries";
-import { fmtDate, OrgStatusBadge, Pager } from "@/features/platform/components/format";
+import { fmtDate, OrgStatusBadge } from "@/features/platform/components/format";
+import { choiceParam, pageParam, textParam } from "@/lib/list-params";
 
 export const metadata: Metadata = { title: "Organizations" };
 
-const FILTERS: { value: OrgStatusFilter; label: string }[] = [
-  { value: "all", label: "All" },
+const FILTERS: { value: Exclude<OrgStatusFilter, "all"> | ""; label: string }[] = [
+  { value: "", label: "All" },
   { value: "active", label: "Active" },
   { value: "suspended", label: "Suspended" },
   { value: "archived", label: "Archived" },
@@ -41,36 +42,18 @@ export default function AdminOrganizationsPage({ searchParams }: PageProps<"/adm
 
 async function Organizations({ searchParams }: { searchParams: PageProps<"/admin/organizations">["searchParams"] }) {
   const sp = await searchParams;
-  const q = typeof sp.q === "string" ? sp.q : "";
-  const status = (FILTERS.some((f) => f.value === sp.status) ? sp.status : "all") as OrgStatusFilter;
-  const page = Number(sp.page) || 1;
-  const { rows, total, pageSize } = await listOrganizations({ q, status, page });
-  const href = (p: number, s: OrgStatusFilter = status) =>
-    `/admin/organizations?${new URLSearchParams({ ...(q ? { q } : {}), ...(s !== "all" ? { status: s } : {}), ...(p > 1 ? { page: String(p) } : {}) })}`;
+  const q = textParam(sp, "q");
+  const status = choiceParam(sp, "status", ["active", "suspended", "archived"]);
+  const result = await listOrganizations({ q, status, page: pageParam(sp) });
 
   return (
-    <>
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <form className="flex w-full max-w-sm gap-2" action="/admin/organizations">
-          <Input name="q" defaultValue={q} placeholder="Search name or address" aria-label="Search organizations" />
-          {status !== "all" ? <input type="hidden" name="status" value={status} /> : null}
-          <Button type="submit" variant="outline" size="icon" aria-label="Search">
-            <SearchIcon />
-          </Button>
-        </form>
-        <nav className="flex gap-1 text-sm">
-          {FILTERS.map((f) => (
-            <Link
-              key={f.value}
-              href={href(1, f.value)}
-              className={cn("rounded-md px-2.5 py-1", f.value === status ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-muted")}
-            >
-              {f.label}
-            </Link>
-          ))}
-        </nav>
+    <ListArea>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <SearchFilter value={q} label="Search name or address" />
+        <PillFilter name="status" label="Filter by status" value={status ?? ""} options={FILTERS} />
       </div>
 
+      <Results>
       <div className="overflow-x-auto rounded-lg border bg-card">
         <Table>
           <TableHeader>
@@ -82,14 +65,14 @@ async function Organizations({ searchParams }: { searchParams: PageProps<"/admin
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.length === 0 ? (
+            {result.rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={4} className="py-10 text-center text-muted-foreground">
                   No organizations match.
                 </TableCell>
               </TableRow>
             ) : (
-              rows.map((o) => (
+              result.rows.map((o) => (
                 <TableRow key={o.id}>
                   <TableCell>
                     <Link href={`/admin/organizations/${o.id}`} className="font-medium hover:underline">
@@ -108,7 +91,8 @@ async function Organizations({ searchParams }: { searchParams: PageProps<"/admin
           </TableBody>
         </Table>
       </div>
-      <Pager page={page} pageSize={pageSize} total={total} href={(p) => href(p)} />
-    </>
+        <Pagination {...result} />
+      </Results>
+    </ListArea>
   );
 }

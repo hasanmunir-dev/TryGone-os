@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { getCurrentUser, getInternalOrganization, type MyOrganization } from "@/lib/auth/dal";
+import { fetchPage } from "@/lib/list-params";
 import { can } from "@/lib/permissions/keys";
 import { createClient } from "@/lib/supabase/server";
 import { dateIn, safeTimeZone } from "./dates";
@@ -75,17 +76,50 @@ export async function getLeaveTypes(orgId: string) {
   );
 }
 
-export async function getLeaveRequests(orgId: string, filter: { userId?: string; status?: string } = {}) {
+/** One page of leave requests, newest first. */
+export async function getLeaveRequestPage(
+  orgId: string,
+  filter: { userId?: string; typeId?: string; statuses?: string[] },
+  page: number,
+  pageSize?: number,
+) {
   const supabase = await createClient();
-  let query = supabase
-    .from("leave_requests")
-    .select("id, user_id, leave_type_id, starts_on, ends_on, days, half_day, reason, status, decision_note, created_at")
-    .eq("organization_id", orgId)
-    .order("starts_on", { ascending: false })
-    .limit(200);
-  if (filter.userId) query = query.eq("user_id", filter.userId);
-  if (filter.status) query = query.eq("status", filter.status);
-  return must(await query) ?? [];
+  return fetchPage(
+    (from, to) => {
+      let query = supabase
+        .from("leave_requests")
+        .select("id, user_id, leave_type_id, starts_on, ends_on, days, half_day, reason, status, decision_note, created_at", {
+          count: "exact",
+        })
+        .eq("organization_id", orgId)
+        .order("starts_on", { ascending: false })
+        .order("id");
+      if (filter.userId) query = query.eq("user_id", filter.userId);
+      if (filter.typeId) query = query.eq("leave_type_id", filter.typeId);
+      if (filter.statuses) query = query.in("status", filter.statuses);
+      return query.range(from, to);
+    },
+    page,
+    pageSize,
+  );
+}
+
+/** One page of someone's attendance, newest first. */
+export async function getAttendancePage(orgId: string, userId: string, page: number, pageSize?: number) {
+  const supabase = await createClient();
+  return fetchPage(
+    (from, to) =>
+      supabase
+        .from("attendance")
+        .select("id, work_date, check_in_at, check_out_at, status", { count: "exact" })
+        .eq("organization_id", orgId)
+        .eq("user_id", userId)
+        .order("work_date", { ascending: false })
+        .order("id")
+        .range(from, to),
+    page,
+    pageSize,
+  );
 }
 
 /** Per leave type: allowance for the year, days used and days awaiting a decision. */

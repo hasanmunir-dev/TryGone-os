@@ -91,6 +91,7 @@ export function CertificateGenerator({
   const letters = section === "letters";
   const [typedIn, setTypedIn] = useState<Recipient[]>([]);
   const [newName, setNewName] = useState("");
+  const [newEmail, setNewEmail] = useState("");
   const [overflowing, setOverflowing] = useState(false);
   const design = useMemo(() => createDesign(template, organization), [template, organization]);
   const [selected, setSelected] = useState(initialSelected);
@@ -186,10 +187,12 @@ export function CertificateGenerator({
     const name = newName.trim();
     if (name.length < 2) return;
     const userId = `new:${crypto.randomUUID()}`;
-    setTypedIn((t) => [...t, { userId, name, email: "", roles: "Not a member", memberNumber: null }]);
+    const email = newEmail.trim().toLowerCase();
+    setTypedIn((t) => [...t, { userId, name, email, roles: email || "Not a member", memberNumber: null }]);
     setSelected((s) => [...s, userId]);
     setPreviewId(userId);
     setNewName("");
+    setNewEmail("");
   }
 
   function toggle(userId: string, on: boolean) {
@@ -224,7 +227,13 @@ export function CertificateGenerator({
 
     const created = await createCertificate(
       { orgSlug },
-      { userId: isTypedIn(person.userId) ? null : person.userId, templateId: template.id, recipientName, values },
+      {
+        userId: isTypedIn(person.userId) ? null : person.userId,
+        templateId: template.id,
+        recipientName,
+        recipientEmail: isTypedIn(person.userId) ? person.email : "",
+        values,
+      },
     );
     if (!created.ok || !created.data) throw new Error(created.ok ? "No ID was returned." : created.error);
     const { id, code } = created.data;
@@ -321,9 +330,22 @@ export function CertificateGenerator({
                   placeholder="Name of someone who isn't a member"
                   aria-label="Name of someone who isn't a member"
                 />
+                <Input
+                  className="min-w-48 flex-1"
+                  type="email"
+                  value={newEmail}
+                  maxLength={320}
+                  disabled={locked}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  placeholder="Their email (optional)"
+                  aria-label="Their email"
+                />
                 <Button type="submit" variant="outline" disabled={locked || newName.trim().length < 2}>
                   Add
                 </Button>
+                <p className="w-full text-xs text-muted-foreground">
+                  With an email, the letter appears on their profile once they join with that address.
+                </p>
               </form>
             ) : null}
             <div className="flex flex-wrap gap-2">

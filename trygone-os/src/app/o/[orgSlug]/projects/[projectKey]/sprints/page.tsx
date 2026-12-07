@@ -7,18 +7,22 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ActionButton } from "@/components/forms/action-button";
 import { ConfirmButton } from "@/components/forms/confirm-button";
 import { FormDialog, type FieldSpec } from "@/components/forms/form-dialog";
+import { PillFilter } from "@/components/filters/controls";
+import { ListArea, NoMatches, Results } from "@/components/filters/list";
+import { Pagination } from "@/components/filters/pagination";
 import { deleteSprint, saveSprint, setSprintStatus } from "@/features/projects/actions";
 import { getProject, getProjectTasks, getSprints } from "@/features/projects/queries";
 import { formatDate } from "@/lib/format";
+import { choiceParam, pageParam, paginate } from "@/lib/list-params";
 
 export const metadata: Metadata = { title: "Sprints" };
 
 type Props = PageProps<"/o/[orgSlug]/projects/[projectKey]/sprints">;
 
-export default function SprintsPage({ params }: Props) {
+export default function SprintsPage({ params, searchParams }: Props) {
   return (
     <Suspense fallback={<Skeleton className="h-96 w-full" />}>
-      <Sprints params={params} />
+      <Sprints params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
@@ -30,12 +34,18 @@ const fields: FieldSpec[] = [
   { name: "endsOn", label: "Ends", type: "date", required: true },
 ];
 
-async function Sprints({ params }: Pick<Props, "params">) {
-  const { orgSlug, projectKey } = await params;
+async function Sprints({ params, searchParams }: Props) {
+  const [{ orgSlug, projectKey }, query] = await Promise.all([params, searchParams]);
   const { org, project, canManage } = await getProject(orgSlug, projectKey);
   if (org.isExternal) notFound();
   const [sprints, tasks] = await Promise.all([getSprints(project.id), getProjectTasks(project.id)]);
   const ids = { projectId: project.id, organizationId: project.organization_id };
+  const status = choiceParam(query, "status", ["planned", "active", "completed"]);
+  const page = paginate(
+    sprints.filter((s) => !status || s.status === status),
+    pageParam(query),
+    10,
+  );
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -56,8 +66,22 @@ async function Sprints({ params }: Pick<Props, "params">) {
       </div>
 
       {sprints.length ? (
+        <ListArea>
+          <PillFilter
+            name="status"
+            label="Filter by status"
+            value={status ?? ""}
+            options={[
+              { value: "", label: "All" },
+              { value: "planned", label: "Planned" },
+              { value: "active", label: "Active" },
+              { value: "completed", label: "Completed" },
+            ]}
+          />
+          <Results>
+        {page.total ? null : <NoMatches />}
         <ul className="space-y-3">
-          {sprints.map((s) => {
+          {page.rows.map((s) => {
             const mine = tasks.filter((t) => t.sprint_id === s.id && !t.parent_id);
             const done = mine.filter((t) => t.completed_at).length;
             return (
@@ -118,6 +142,9 @@ async function Sprints({ params }: Pick<Props, "params">) {
             );
           })}
         </ul>
+            <Pagination {...page} />
+          </Results>
+        </ListArea>
       ) : (
         <p className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">No sprints yet.</p>
       )}

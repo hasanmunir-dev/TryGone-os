@@ -4,9 +4,12 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/shell/page-header";
-import { cn } from "@/lib/utils";
+import { PillFilter, SearchFilter } from "@/components/filters/controls";
+import { ListArea, Results } from "@/components/filters/list";
+import { Pagination } from "@/components/filters/pagination";
+import { choiceParam, pageParam, textParam } from "@/lib/list-params";
 import { listAuditLog } from "@/features/platform/queries";
-import { fmtDateTime, Pager } from "@/features/platform/components/format";
+import { fmtDateTime } from "@/features/platform/components/format";
 
 export const metadata: Metadata = { title: "Audit log" };
 
@@ -32,25 +35,23 @@ function targetHref(type: string, id: string | null) {
 
 async function Audit({ searchParams }: { searchParams: PageProps<"/admin/audit">["searchParams"] }) {
   const sp = await searchParams;
-  const type = TYPES.find((t) => t === sp.type);
-  const page = Number(sp.page) || 1;
-  const { rows, total, pageSize } = await listAuditLog({ targetType: type, page });
-  const href = (p: number, t: string | undefined = type) =>
-    `/admin/audit?${new URLSearchParams({ ...(t ? { type: t } : {}), ...(p > 1 ? { page: String(p) } : {}) })}`;
+  const type = choiceParam(sp, "type", TYPES);
+  const q = textParam(sp, "q");
+  const result = await listAuditLog({ targetType: type, search: q, page: pageParam(sp) });
 
   return (
-    <>
-      <nav className="mb-4 flex flex-wrap gap-1 text-sm">
-        {[undefined, ...TYPES].map((t) => (
-          <Link
-            key={t ?? "all"}
-            href={href(1, t)}
-            className={cn("rounded-md px-2.5 py-1 capitalize", t === type ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-muted")}
-          >
-            {t ? t.replace("_", " ") : "All"}
-          </Link>
-        ))}
-      </nav>
+    <ListArea>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <SearchFilter value={q} label="Search admin, action or text" />
+        <PillFilter
+          name="type"
+          label="Filter by target"
+          className="capitalize"
+          value={type ?? ""}
+          options={[{ value: "", label: "All" }, ...TYPES.map((t) => ({ value: t, label: t.replace("_", " ") }))]}
+        />
+      </div>
+      <Results>
       <div className="overflow-x-auto rounded-lg border bg-card">
         <Table>
           <TableHeader>
@@ -62,12 +63,12 @@ async function Audit({ searchParams }: { searchParams: PageProps<"/admin/audit">
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.length === 0 ? (
+            {result.rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={4} className="py-10 text-center text-muted-foreground">Nothing recorded yet.</TableCell>
+                <TableCell colSpan={4} className="py-10 text-center text-muted-foreground">{q || type ? "Nothing matches these filters." : "Nothing recorded yet."}</TableCell>
               </TableRow>
             ) : (
-              rows.map((r) => {
+              result.rows.map((r) => {
                 const link = targetHref(r.target_type, r.target_id);
                 return (
                   <TableRow key={r.id}>
@@ -87,7 +88,8 @@ async function Audit({ searchParams }: { searchParams: PageProps<"/admin/audit">
           </TableBody>
         </Table>
       </div>
-      <Pager page={page} pageSize={pageSize} total={total} href={(p) => href(p)} />
-    </>
+        <Pagination {...result} />
+      </Results>
+    </ListArea>
   );
 }

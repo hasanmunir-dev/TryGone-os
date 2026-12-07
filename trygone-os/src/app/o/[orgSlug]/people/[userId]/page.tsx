@@ -17,18 +17,18 @@ export const metadata: Metadata = { title: "Profile" };
 
 type Props = PageProps<"/o/[orgSlug]/people/[userId]">;
 
-export default function PersonPage({ params }: Props) {
+export default function PersonPage({ params, searchParams }: Props) {
   return (
     <div className="mx-auto max-w-5xl">
       <Suspense fallback={<Skeleton className="h-96 w-full" />}>
-        <Person params={params} />
+        <Person params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Person({ params }: Pick<Props, "params">) {
-  const { orgSlug, userId } = await params;
+async function Person({ params, searchParams }: Props) {
+  const [{ orgSlug, userId }, query] = await Promise.all([params, searchParams]);
   const org = await getInternalOrganization(orgSlug);
   const [directory, me] = await Promise.all([getDirectory(org.id), getCurrentUser()]);
   const person = directory.find((p) => p.userId === userId && !p.isExternal);
@@ -86,7 +86,7 @@ async function Person({ params }: Pick<Props, "params">) {
           </dl>
         </CardContent>
       </Card>
-      <ProfileCertificates org={org} userId={userId} memberNumber={person.memberNumber} />
+      <ProfileCertificates org={org} userId={userId} memberNumber={person.memberNumber} query={query} />
     </div>
   );
 }

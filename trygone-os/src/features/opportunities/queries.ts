@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { getInternalOrganization } from "@/lib/auth/dal";
+import { fetchPage, likeTerm } from "@/lib/list-params";
 import { can } from "@/lib/permissions/keys";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database.types";
@@ -30,11 +31,34 @@ export const getOpportunitiesContext = cache(async (orgSlug: string) => {
   };
 });
 
-export async function getListings(orgId: string, kind?: string) {
+/** Every listing, for the listing picker. */
+export async function getListings(orgId: string) {
   const supabase = await createClient();
-  let query = supabase.from("listings").select("*").eq("organization_id", orgId).order("created_at", { ascending: false });
-  if (kind) query = query.eq("kind", kind);
-  return must(await query) ?? [];
+  return (
+    must(await supabase.from("listings").select("id, title, kind").eq("organization_id", orgId).order("created_at", { ascending: false })) ?? []
+  );
+}
+
+/** One page of listings, newest first. */
+export async function getListingPage(
+  orgId: string,
+  filters: { kind?: string; status?: string; search?: string },
+  page: number,
+) {
+  const supabase = await createClient();
+  const term = likeTerm(filters.search ?? "");
+  return fetchPage((from, to) => {
+    let query = supabase
+      .from("listings")
+      .select("*", { count: "exact" })
+      .eq("organization_id", orgId)
+      .order("created_at", { ascending: false })
+      .order("id");
+    if (filters.kind) query = query.eq("kind", filters.kind);
+    if (filters.status) query = query.eq("status", filters.status);
+    if (term) query = query.or(`title.ilike.%${term}%,department.ilike.%${term}%,slug.ilike.%${term}%`);
+    return query.range(from, to);
+  }, page);
 }
 
 export async function getListing(orgId: string, id: string) {
@@ -57,11 +81,10 @@ export async function getApplicationCounts(orgId: string) {
   return counts;
 }
 
-export const APPLICATION_PAGE = 50;
-
 export async function getApplications(
   orgId: string,
-  filters: { listingId?: string; kind?: string; status?: string; page?: number },
+  filters: { listingId?: string; kind?: string; status?: string; search?: string },
+  page: number,
 ) {
   const supabase = await createClient();
   let listings = supabase.from("listings").select("id, title, slug, kind").eq("organization_id", orgId);
@@ -69,21 +92,21 @@ export async function getApplications(
   const listingRows = must(await listings) ?? [];
   const byId = new Map(listingRows.map((l) => [l.id, l]));
 
-  let query = supabase
-    .from("listing_applications")
-    .select("*", { count: "exact" })
-    .eq("organization_id", orgId)
-    .order("created_at", { ascending: false });
-  if (filters.listingId) query = query.eq("listing_id", filters.listingId);
-  if (filters.status) query = query.eq("status", filters.status);
-  if (filters.kind) query = query.in("listing_id", listingRows.map((l) => l.id).concat("00000000-0000-0000-0000-000000000000"));
-  const from = Math.max(filters.page ?? 0, 0) * APPLICATION_PAGE;
-  const result = await query.range(from, from + APPLICATION_PAGE - 1);
-  if (result.error) throw new Error(result.error.message);
-  return {
-    total: result.count ?? 0,
-    rows: (result.data ?? []).map((a) => ({ ...a, listing: byId.get(a.listing_id) ?? null })),
-  };
+  const term = likeTerm(filters.search ?? "");
+  const result = await fetchPage((from, to) => {
+    let query = supabase
+      .from("listing_applications")
+      .select("*", { count: "exact" })
+      .eq("organization_id", orgId)
+      .order("created_at", { ascending: false })
+      .order("id");
+    if (filters.listingId) query = query.eq("listing_id", filters.listingId);
+    if (filters.status) query = query.eq("status", filters.status);
+    if (filters.kind) query = query.in("listing_id", listingRows.map((l) => l.id).concat("00000000-0000-0000-0000-000000000000"));
+    if (term) query = query.or(`full_name.ilike.%${term}%,email.ilike.%${term}%`);
+    return query.range(from, to);
+  }, page);
+  return { ...result, rows: result.rows.map((a) => ({ ...a, listing: byId.get(a.listing_id) ?? null })) };
 }
 
 export async function getApplication(orgId: string, id: string) {

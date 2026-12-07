@@ -227,7 +227,7 @@ export async function getMyTasks(orgId: string) {
         .is("deleted_at", null)
         .is("completed_at", null)
         .order("due_at", { ascending: true, nullsFirst: false })
-        .limit(200),
+        .limit(1000),
     ) ?? []
   );
 }

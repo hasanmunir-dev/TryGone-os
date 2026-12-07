@@ -11,26 +11,27 @@ import { getEmploymentRecords, getLeaveBalances } from "@/features/hr/queries";
 import { PROJECT_STATUSES } from "@/features/projects/meta";
 import { getCurrentUser, type MyOrganization } from "@/lib/auth/dal";
 import { formatDate } from "@/lib/format";
+import type { Query } from "@/lib/list-params";
 
 export const metadata: Metadata = { title: "My work" };
 
-export default function WorkPage() {
+export default function WorkPage({ searchParams }: PageProps<"/account/work">) {
   return (
     <Suspense fallback={<Skeleton className="h-96 w-full" />}>
-      <Work />
+      <Work searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Work() {
-  const orgs = await getMemberOrganizations();
+async function Work({ searchParams }: Pick<PageProps<"/account/work">, "searchParams">) {
+  const [orgs, query] = await Promise.all([getMemberOrganizations(), searchParams]);
   if (!orgs.length) {
     return <p className="text-sm text-muted-foreground">You&apos;re not a member of an organization yet.</p>;
   }
   return (
     <div className="space-y-10">
       {orgs.map((org) => (
-        <Organization key={org.id} org={org} showName={orgs.length > 1} />
+        <Organization key={org.id} org={org} showName={orgs.length > 1} query={query} />
       ))}
     </div>
   );
@@ -64,7 +65,7 @@ function Facts({ rows }: { rows: [string, string | number | null | undefined][] 
 const Empty = ({ children }: { children: React.ReactNode }) => <p className="text-sm text-muted-foreground">{children}</p>;
 const date = (value: string | null | undefined) => (value ? formatDate(value) : null);
 
-async function Organization({ org, showName }: { org: MyOrganization; showName: boolean }) {
+async function Organization({ org, showName, query }: { org: MyOrganization; showName: boolean; query: Query }) {
   const [user, place] = await Promise.all([getCurrentUser(), getMyPlace(org)]);
   const staff = !org.isExternal;
   const [balances, records] = staff
@@ -218,7 +219,7 @@ async function Organization({ org, showName }: { org: MyOrganization; showName: 
             )}
           </Section>
 
-          <ProfileCertificates org={org} userId={user.id} memberNumber={place.memberNumber} />
+          <ProfileCertificates org={org} userId={user.id} memberNumber={place.memberNumber} query={query} />
         </>
       ) : null}
     </div>

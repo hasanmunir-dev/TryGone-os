@@ -10,30 +10,34 @@ import { ActionButton } from "@/components/forms/action-button";
 import { ConfirmButton } from "@/components/forms/confirm-button";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { PageHeader } from "@/components/shell/page-header";
+import { SearchFilter } from "@/components/filters/controls";
+import { ListArea, NoMatches, Results } from "@/components/filters/list";
+import { Pagination } from "@/components/filters/pagination";
 import { getDirectory } from "@/features/members/directory";
 import { addTeamMembers, deleteTeam, removeTeamMember, setTeamRole, updateTeam } from "@/features/teams/actions";
 import { DeleteAndLeave } from "@/features/teams/components/delete-and-leave";
 import { teamFields } from "@/features/teams/fields";
 import { getDepartments, getTeams } from "@/features/teams/queries";
 import { getCurrentUser, getInternalOrganization } from "@/lib/auth/dal";
+import { matches, pageParam, paginate, textParam } from "@/lib/list-params";
 import { can } from "@/lib/permissions/keys";
 
 export const metadata: Metadata = { title: "Team" };
 
 type Props = PageProps<"/o/[orgSlug]/teams/[teamId]">;
 
-export default function TeamPage({ params }: Props) {
+export default function TeamPage({ params, searchParams }: Props) {
   return (
     <div className="mx-auto max-w-3xl">
       <Suspense fallback={<Skeleton className="h-96 w-full" />}>
-        <Team params={params} />
+        <Team params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Team({ params }: Pick<Props, "params">) {
-  const { orgSlug, teamId } = await params;
+async function Team({ params, searchParams }: Props) {
+  const [{ orgSlug, teamId }, query] = await Promise.all([params, searchParams]);
   const org = await getInternalOrganization(orgSlug);
   const [teams, departments, people, user] = await Promise.all([
     getTeams(org.id),
@@ -50,6 +54,11 @@ async function Team({ params }: Pick<Props, "params">) {
   const candidates = people
     .filter((p) => !p.isExternal && !team.team_members.some((m) => m.user_id === p.userId))
     .map((p) => ({ value: p.userId, label: `${p.name} · ${p.roles}` }));
+  const q = textParam(query, "q");
+  const page = paginate(
+    team.team_members.filter((m) => matches(q, byId.get(m.user_id)?.name, byId.get(m.user_id)?.email)),
+    pageParam(query),
+  );
 
   return (
     <div className="space-y-6">
@@ -115,8 +124,12 @@ async function Team({ params }: Pick<Props, "params">) {
         </CardHeader>
         <CardContent>
           {team.team_members.length ? (
-            <ul className="divide-y rounded-lg border">
-              {team.team_members.map((m) => {
+            <ListArea>
+              <SearchFilter value={q} label="Search members" />
+              <Results>
+            {page.total ? null : <NoMatches />}
+            <ul className="divide-y rounded-lg border empty:hidden">
+              {page.rows.map((m) => {
                 const person = byId.get(m.user_id);
                 return (
                   <li key={m.user_id} className="flex flex-wrap items-center gap-2 p-3">
@@ -154,6 +167,9 @@ async function Team({ params }: Pick<Props, "params">) {
                 );
               })}
             </ul>
+                <Pagination {...page} />
+              </Results>
+            </ListArea>
           ) : (
             <p className="text-sm text-muted-foreground">Nobody is in this team yet.</p>
           )}

@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/shell/page-header";
+import { SearchFilter } from "@/components/filters/controls";
+import { ListArea, NoMatches, Results } from "@/components/filters/list";
+import { Pagination } from "@/components/filters/pagination";
+import { pageParam, textParam } from "@/lib/list-params";
 import { clearErrorLog } from "@/features/platform/actions";
 import { AdminActionButton } from "@/features/platform/components/admin-action-button";
 import { fmtDateTime } from "@/features/platform/components/format";
@@ -9,25 +13,28 @@ import { listErrors } from "@/features/platform/queries";
 
 export const metadata: Metadata = { title: "Errors" };
 
-export default function AdminErrorsPage() {
+export default function AdminErrorsPage({ searchParams }: PageProps<"/admin/errors">) {
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHeader title="Errors" description="The latest 100 server errors across TryGone OS." />
+      <PageHeader title="Errors" description="Server errors across TryGone OS." />
       <Suspense fallback={<Skeleton className="h-96 w-full" />}>
-        <Errors />
+        <Errors searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Errors() {
-  const errors = await listErrors();
-  if (!errors.length) {
+async function Errors({ searchParams }: Pick<PageProps<"/admin/errors">, "searchParams">) {
+  const query = await searchParams;
+  const q = textParam(query, "q");
+  const errors = await listErrors({ search: q, page: pageParam(query) });
+  if (!errors.total && !q) {
     return <p className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">No errors recorded.</p>;
   }
   return (
-    <div className="space-y-3">
-      <div className="flex justify-end">
+    <ListArea className="space-y-3">
+      <div className="flex flex-wrap justify-between gap-2">
+        <SearchFilter value={q} label="Search message, path or digest" />
         <AdminActionButton
           action={clearErrorLog}
           payload={{}}
@@ -36,8 +43,10 @@ async function Errors() {
           description="All recorded errors are deleted. The action itself is written to the audit log."
         />
       </div>
-      <ul className="divide-y rounded-lg border bg-card">
-        {errors.map((e) => (
+      <Results>
+      {errors.total ? null : <NoMatches />}
+      <ul className="divide-y rounded-lg border bg-card empty:hidden">
+        {errors.rows.map((e) => (
           <li key={e.id} className="p-3">
             <details>
               <summary className="cursor-pointer">
@@ -52,6 +61,8 @@ async function Errors() {
           </li>
         ))}
       </ul>
-    </div>
+        <Pagination {...errors} />
+      </Results>
+    </ListArea>
   );
 }

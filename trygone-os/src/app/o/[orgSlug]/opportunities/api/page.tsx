@@ -3,10 +3,12 @@ import { Suspense } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NoAccess } from "@/components/shell/page-header";
+import { Pagination } from "@/components/filters/pagination";
 import { ApiKeys } from "@/features/opportunities/components/api-keys";
 import { getApiKeys, getOpportunitiesContext } from "@/features/opportunities/queries";
 import { getViewerTimeZone } from "@/lib/data/time-zone";
 import { publicEnv } from "@/lib/env";
+import { pageParam, paginate } from "@/lib/list-params";
 
 export const metadata: Metadata = { title: "API access" };
 
@@ -26,12 +28,13 @@ const Code = ({ children }: { children: string }) => (
   </pre>
 );
 
-async function ApiPageContent({ params }: Props) {
-  const { orgSlug } = await params;
+async function ApiPageContent({ params, searchParams }: Props) {
+  const [{ orgSlug }, query] = await Promise.all([params, searchParams]);
   const ctx = await getOpportunitiesContext(orgSlug);
   if (!ctx.canKeys && !ctx.canManage) return <NoAccess permission="api_keys.manage" />;
   const [keys, timeZone] = await Promise.all([ctx.canKeys ? getApiKeys(ctx.org.id) : [], getViewerTimeZone(ctx.org.id)]);
   const url = `${publicEnv.appUrl}/api/v1`;
+  const page = paginate(keys, pageParam(query), 10);
 
   return (
     <div className="space-y-6">
@@ -43,9 +46,12 @@ async function ApiPageContent({ params }: Props) {
             applications to it, and nothing of any other organization.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="group/list">
           {ctx.canKeys ? (
-            <ApiKeys orgSlug={ctx.org.slug} keys={keys} timeZone={timeZone} canManage />
+            <>
+              <ApiKeys orgSlug={ctx.org.slug} keys={page.rows} timeZone={timeZone} canManage />
+              <Pagination {...page} />
+            </>
           ) : (
             <p className="text-sm text-muted-foreground">Only people with the “api_keys.manage” permission can see and create keys.</p>
           )}

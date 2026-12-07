@@ -5,7 +5,7 @@ import { FormDialog, type FieldSpec } from "@/components/forms/form-dialog";
 import { formatDate } from "@/lib/format";
 import { cancelLeave, decideLeave } from "../actions";
 import { LEAVE_STATUS_VARIANT } from "../meta";
-import type { getLeaveRequests } from "../queries";
+import type { getLeaveRequestPage } from "../queries";
 
 const noteField: FieldSpec[] = [{ name: "note", label: "Note (optional)", type: "textarea", maxLength: 500 }];
 
@@ -17,7 +17,7 @@ export function LeaveTable({
   canDecide,
   empty,
 }: {
-  requests: Awaited<ReturnType<typeof getLeaveRequests>>;
+  requests: Awaited<ReturnType<typeof getLeaveRequestPage>>["rows"];
   typeNames: Map<string, string>;
   /** When given, a column shows who asked. */
   names?: Map<string, string>;

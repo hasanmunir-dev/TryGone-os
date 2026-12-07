@@ -5,17 +5,19 @@ import { BanIcon, KeyRoundIcon, ShieldCheckIcon, ShieldOffIcon, UnlockIcon } fro
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Pagination } from "@/components/filters/pagination";
+import { pageParam, paginate } from "@/lib/list-params";
 import { getPlatformAdmin } from "@/lib/platform/admin";
 import { getUserDetail } from "@/features/platform/queries";
 import { banUser, grantPlatformAdmin, revokePlatformAdmin, sendPasswordReset, unbanUser } from "@/features/platform/actions";
 import { AdminActionButton } from "@/features/platform/components/admin-action-button";
 import { fmtDate, fmtDateTime, OrgStatusBadge } from "@/features/platform/components/format";
 
-export default function AdminUserPage({ params }: PageProps<"/admin/users/[id]">) {
+export default function AdminUserPage({ params, searchParams }: PageProps<"/admin/users/[id]">) {
   return (
     <div className="mx-auto max-w-5xl">
       <Suspense fallback={<Skeleton className="h-96 w-full" />}>
-        <User params={params} />
+        <User params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
@@ -30,13 +32,14 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-async function User({ params }: { params: PageProps<"/admin/users/[id]">["params"] }) {
-  const { id } = await params;
+async function User({ params, searchParams }: PageProps<"/admin/users/[id]">) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const [u, me] = await Promise.all([getUserDetail(id), getPlatformAdmin()]);
   if (!u) notFound();
   const blocked = Boolean(u.auth?.bannedUntil && new Date(u.auth.bannedUntil) > new Date());
   const isSelf = me?.id === u.id;
+  const history = paginate(u.audit, pageParam(query, "historyPage"), 10);
 
   return (
     <div className="space-y-6">
@@ -171,10 +174,10 @@ async function User({ params }: { params: PageProps<"/admin/users/[id]">["params
         <CardHeader>
           <CardTitle className="font-serif text-xl font-normal">Admin history</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="group/list">
           {u.audit.length ? (
             <ul className="divide-y text-sm">
-              {u.audit.map((a) => (
+              {history.rows.map((a) => (
                 <li key={a.id} className="flex flex-col py-2 sm:flex-row sm:justify-between">
                   <span>{a.summary}</span>
                   <span className="text-xs text-muted-foreground">
@@ -186,6 +189,7 @@ async function User({ params }: { params: PageProps<"/admin/users/[id]">["params
           ) : (
             <p className="text-sm text-muted-foreground">No platform admin actions on this user yet.</p>
           )}
+          <Pagination {...history} param="historyPage" />
         </CardContent>
       </Card>
     </div>

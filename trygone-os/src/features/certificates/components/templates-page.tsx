@@ -5,7 +5,11 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/forms/confirm-button";
 import { NoAccess, PageHeader } from "@/components/shell/page-header";
+import { SearchFilter, SelectFilter } from "@/components/filters/controls";
+import { FilterBar, ListArea, NoMatches, Results } from "@/components/filters/list";
+import { Pagination } from "@/components/filters/pagination";
 import { getInternalOrganization } from "@/lib/auth/dal";
+import { choiceParam, matches, pageParam, paginate, textParam, type Query } from "@/lib/list-params";
 import { can } from "@/lib/permissions/keys";
 import { removeTemplate } from "../actions";
 import { DOCUMENT_TYPES, SECTIONS, type SectionKey } from "../sections";
@@ -13,12 +17,18 @@ import { PAGE_SIZES } from "../template-model";
 import { getTemplates } from "../template-queries";
 
 /** The organization's certificate or letter designs. */
-export async function TemplatesPage({ orgSlug, section }: { orgSlug: string; section: SectionKey }) {
+export async function TemplatesPage({ orgSlug, section, query }: { orgSlug: string; section: SectionKey; query: Query }) {
   const { types, issue, manageTemplates, noun, plural } = SECTIONS[section];
   const org = await getInternalOrganization(orgSlug);
   if (!manageTemplates.some((p) => can(org, p))) return <NoAccess permission={manageTemplates[0]} />;
   const templates = await getTemplates(org.id, types);
   const base = `/o/${org.slug}/${section}`;
+  const q = textParam(query, "q");
+  const type = choiceParam(query, "type", types);
+  const page = paginate(
+    templates.filter((t) => matches(q, t.name) && (!type || t.documentType === type)),
+    pageParam(query),
+  );
 
   return (
     <>
@@ -34,8 +44,22 @@ export async function TemplatesPage({ orgSlug, section }: { orgSlug: string; sec
       <Card>
         <CardContent>
           {templates.length ? (
+            <ListArea>
+              <FilterBar>
+                <SearchFilter value={q} label="Search templates" />
+                {types.length > 1 ? (
+                  <SelectFilter
+                    name="type"
+                    label="Filter by type"
+                    value={type ?? ""}
+                    options={[{ value: "", label: "All types" }, ...types.map((t) => ({ value: t, label: DOCUMENT_TYPES[t] }))]}
+                  />
+                ) : null}
+              </FilterBar>
+              <Results>
+            {page.total ? null : <NoMatches />}
             <ul className="divide-y">
-              {templates.map((t) => (
+              {page.rows.map((t) => (
                 <li key={t.id} className="flex flex-wrap items-center gap-2 py-3">
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium">
@@ -77,6 +101,9 @@ export async function TemplatesPage({ orgSlug, section }: { orgSlug: string; sec
                 </li>
               ))}
             </ul>
+                <Pagination {...page} />
+              </Results>
+            </ListArea>
           ) : (
             <p className="text-sm text-muted-foreground">
               No templates yet. Add your {noun} design once, then generate from it whenever you need.

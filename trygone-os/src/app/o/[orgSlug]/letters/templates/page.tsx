@@ -7,17 +7,17 @@ export const metadata: Metadata = { title: "Letter templates" };
 
 type Props = PageProps<"/o/[orgSlug]/letters/templates">;
 
-export default function LetterTemplatesPage({ params }: Props) {
+export default function LetterTemplatesPage({ params, searchParams }: Props) {
   return (
     <div className="mx-auto max-w-5xl">
       <Suspense fallback={<Skeleton className="h-96 w-full" />}>
-        <Templates params={params} />
+        <Templates params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Templates({ params }: Pick<Props, "params">) {
-  const { orgSlug } = await params;
-  return <TemplatesPage orgSlug={orgSlug} section="letters" />;
+async function Templates({ params, searchParams }: Props) {
+  const [{ orgSlug }, query] = await Promise.all([params, searchParams]);
+  return <TemplatesPage orgSlug={orgSlug} section="letters" query={query} />;
 }

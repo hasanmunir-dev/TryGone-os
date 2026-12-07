@@ -45,6 +45,8 @@ const draft = z.object({
   userId: uuid.nullable(),
   templateId: uuid,
   recipientName: z.string().trim().min(2, "Enter the recipient's name.").max(MAX_NAME),
+  /** For a letter to someone without an account, so it can reach them when they join. */
+  recipientEmail: z.union([z.literal(""), z.email("Check the recipient's email address.").max(320)]).optional(),
   values: z.record(z.string(), z.string()),
 });
 
@@ -54,7 +56,13 @@ const draft = z.object({
  */
 export async function createCertificate(
   ctx: { orgSlug: string },
-  input: { userId: string | null; templateId: string; recipientName: string; values: Record<string, string> },
+  input: {
+    userId: string | null;
+    templateId: string;
+    recipientName: string;
+    recipientEmail?: string;
+    values: Record<string, string>;
+  },
 ): Promise<ActionResult<{ id: string; code: string }>> {
   return runAction(async () => {
     const data = draft.parse(input);
@@ -98,6 +106,7 @@ export async function createCertificate(
         template_id: template.id,
         title,
         recipient_name: data.recipientName,
+        ...(data.recipientEmail && !data.userId ? { recipient_email: data.recipientEmail.toLowerCase() } : {}),
         metadata,
         // Replaced by the database with the real ID.
         verification_code: "",
@@ -106,6 +115,19 @@ export async function createCertificate(
       .single();
     if (error) throw dbError(error);
     return { ok: true, data: { id: row.id, code: row.verification_code } };
+  });
+}
+
+/** Give a letter issued to someone without an account to the member they now are. */
+export async function linkLetter(ctx: { orgSlug: string; id: string }, values: FormValues): Promise<ActionResult> {
+  return runAction(async () => {
+    const { userId } = z.object({ userId: z.uuid("Choose a member.") }).parse(values);
+    await requirePermission(ctx.orgSlug, SECTIONS.letters.issue);
+    const supabase = await createClient();
+    // The database checks the permission again, and that the member is in the letter's organization.
+    const { error } = await supabase.rpc("link_letter", { p_certificate_id: uuid.parse(ctx.id), p_user_id: userId });
+    if (error) throw dbError(error);
+    return { ok: true, message: "Linked." };
   });
 }
 

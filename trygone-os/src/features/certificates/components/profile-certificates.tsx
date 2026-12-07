@@ -1,15 +1,17 @@
 import Link from "next/link";
 import { PlusIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { Pagination } from "@/components/filters/pagination";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCurrentUser, type MyOrganization } from "@/lib/auth/dal";
 import { getViewerTimeZone } from "@/lib/data/time-zone";
+import { pageParam, type Query } from "@/lib/list-params";
 import { can } from "@/lib/permissions/keys";
 import { getCertificates } from "../queries";
 import { SECTIONS, type SectionKey } from "../sections";
 import { CertificateTable } from "./certificate-table";
 
-type Props = { org: MyOrganization; userId: string; memberNumber: number | null };
+type Props = { org: MyOrganization; userId: string; memberNumber: number | null; query: Query };
 
 /** The certificates and letters on someone's profile, with "generate" for issuers. */
 export async function ProfileCertificates(props: Props) {
@@ -24,12 +26,13 @@ export async function ProfileCertificates(props: Props) {
   );
 }
 
-async function ProfileDocuments({ org, userId, memberNumber, section }: Props & { section: SectionKey }) {
+async function ProfileDocuments({ org, userId, memberNumber, query, section }: Props & { section: SectionKey }) {
   const { types, issue, title, noun, plural } = SECTIONS[section];
   const issuer = can(org, issue);
   // Issuers also see revoked and unfinished ones, to look after them.
-  const [rows, timeZone] = await Promise.all([
-    getCertificates(org.id, { types, userId, publishedOnly: !issuer }),
+  const param = `${section}Page`;
+  const [list, timeZone] = await Promise.all([
+    getCertificates(org.id, { types, userId, publishedOnly: !issuer, page: pageParam(query, param), pageSize: 10 }),
     getViewerTimeZone(org.id),
   ]);
 
@@ -43,15 +46,16 @@ async function ProfileDocuments({ org, userId, memberNumber, section }: Props & 
           </Link>
         ) : null}
       </CardHeader>
-      <CardContent>
+      <CardContent className="group/list">
         <CertificateTable
           orgSlug={org.slug}
-          rows={rows}
+          rows={list.rows}
           memberNumbers={new Map([[userId, memberNumber]])}
           manage={issuer}
           timeZone={timeZone}
           empty={`No ${plural} yet.`}
         />
+        <Pagination {...list} param={param} />
       </CardContent>
     </Card>
   );

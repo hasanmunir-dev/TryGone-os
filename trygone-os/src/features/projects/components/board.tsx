@@ -2,7 +2,7 @@
 
 import { useOptimistic, useState, useTransition, type HTMLAttributes, type ReactNode, type Ref } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   closestCenter,
   closestCorners,
@@ -25,6 +25,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Dropdown } from "@/components/forms/dropdown";
+import { replaceSearch, useLiveSearch } from "@/components/filters/use-url-filters";
 import { changedRecord, changedTable, useTopics, type TopicEvent } from "@/lib/realtime/topics";
 import { cn } from "@/lib/utils";
 import { createTask, updateTask } from "../actions";
@@ -133,10 +134,13 @@ export function Board({
       .sort(byPosition);
   });
 
-  const [search, setSearch] = useState("");
-  const [assignee, setAssignee] = useState("");
-  const [labelId, setLabelId] = useState("");
-  const [sprintId, setSprintId] = useState("all");
+  // The filters live in the URL. Every task is already here, so the board is
+  // filtered in the browser and the address bar updated without a reload.
+  const params = useSearchParams();
+  const [search, setSearch] = useLiveSearch("q");
+  const assignee = params.get("assignee") ?? "";
+  const labelId = params.get("label") ?? "";
+  const sprintId = params.get("sprint") ?? "all";
   const [drag, setDrag] = useState<{ id: string; columns: Columns } | null>(null);
 
   const query = search.trim().toLowerCase();
@@ -153,7 +157,7 @@ export function Board({
       (matches(t) || (subtasksOf.get(t.id) ?? []).some(matches)) &&
       (!assignee || t.assigneeIds.includes(assignee)) &&
       (!labelId || t.labelIds.includes(labelId)) &&
-      (sprintId === "all" || (t.sprint_id ?? "") === sprintId),
+      (sprintId === "all" || (t.sprint_id ?? "none") === sprintId),
   );
   const taskById = new Map(optimistic.map((t) => [t.id, t]));
   const labelById = new Map(labels.map((l) => [l.id, l]));
@@ -298,7 +302,7 @@ export function Board({
             aria-label="Filter by assignee"
             className="w-48"
             value={assignee}
-            onChange={setAssignee}
+            onChange={(value) => replaceSearch({ assignee: value })}
             options={[{ value: "", label: "Everyone" }, ...people.map((p) => ({ value: p.userId, label: p.name }))]}
           />
         ) : null}
@@ -307,7 +311,7 @@ export function Board({
             aria-label="Filter by label"
             className="w-40"
             value={labelId}
-            onChange={setLabelId}
+            onChange={(value) => replaceSearch({ label: value })}
             options={[{ value: "", label: "All labels" }, ...labels.map((l) => ({ value: l.id, label: l.name }))]}
           />
         ) : null}
@@ -316,10 +320,10 @@ export function Board({
             aria-label="Filter by sprint"
             className="w-48"
             value={sprintId}
-            onChange={setSprintId}
+            onChange={(value) => replaceSearch({ sprint: value === "all" ? undefined : value })}
             options={[
               { value: "all", label: "All tasks" },
-              { value: "", label: "Backlog (no sprint)" },
+              { value: "none", label: "Backlog (no sprint)" },
               ...sprints.map((s) => ({ value: s.id, label: s.status === "active" ? `${s.name} (active)` : s.name })),
             ]}
           />

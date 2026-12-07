@@ -8,33 +8,45 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmButton } from "@/components/forms/confirm-button";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { PageHeader } from "@/components/shell/page-header";
+import { SearchFilter, SelectFilter } from "@/components/filters/controls";
+import { FilterBar, ListArea, NoMatches, Results } from "@/components/filters/list";
+import { Pagination } from "@/components/filters/pagination";
 import { getDirectory } from "@/features/members/directory";
 import { createTeam, deleteDepartment, saveDepartment } from "@/features/teams/actions";
 import { departmentFields, teamFields } from "@/features/teams/fields";
 import { getDepartments, getTeams } from "@/features/teams/queries";
 import { getInternalOrganization } from "@/lib/auth/dal";
+import { CARD_PAGE_SIZE, idParam, matches, pageParam, paginate, textParam } from "@/lib/list-params";
 import { can } from "@/lib/permissions/keys";
 
 export const metadata: Metadata = { title: "Teams" };
 
-export default function TeamsPage({ params }: PageProps<"/o/[orgSlug]/teams">) {
+export default function TeamsPage({ params, searchParams }: PageProps<"/o/[orgSlug]/teams">) {
   return (
     <div className="mx-auto max-w-5xl">
       <Suspense fallback={<Skeleton className="h-96 w-full" />}>
-        <Teams params={params} />
+        <Teams params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Teams({ params }: { params: PageProps<"/o/[orgSlug]/teams">["params"] }) {
-  const { orgSlug } = await params;
+async function Teams({ params, searchParams }: PageProps<"/o/[orgSlug]/teams">) {
+  const [{ orgSlug }, query] = await Promise.all([params, searchParams]);
   const org = await getInternalOrganization(orgSlug);
   const [teams, departments, people] = await Promise.all([getTeams(org.id), getDepartments(org.id), getDirectory(org.id)]);
   const names = new Map(people.map((p) => [p.userId, p.name]));
   const departmentName = new Map(departments.map((d) => [d.id, d.name]));
   const manageTeams = can(org, "teams.manage");
   const manageDepartments = can(org, "departments.manage");
+  const q = textParam(query, "q");
+  const department = idParam(query, "department");
+  const teamPage = paginate(
+    teams.filter((t) => matches(q, t.name, t.description) && (!department || t.department_id === department)),
+    pageParam(query),
+    CARD_PAGE_SIZE,
+  );
+  const departmentPage = paginate(departments, pageParam(query, "departmentsPage"), 10);
 
   return (
     <div className="space-y-6">
@@ -57,8 +69,22 @@ async function Teams({ params }: { params: PageProps<"/o/[orgSlug]/teams">["para
       />
 
       {teams.length ? (
+        <ListArea>
+          <FilterBar>
+            <SearchFilter value={q} label="Search teams" />
+            {departments.length ? (
+              <SelectFilter
+                name="department"
+                label="Filter by department"
+                value={department ?? ""}
+                options={[{ value: "", label: "All departments" }, ...departments.map((d) => ({ value: d.id, label: d.name }))]}
+              />
+            ) : null}
+          </FilterBar>
+          <Results>
+        {teamPage.total ? null : <NoMatches />}
         <ul className="grid gap-4 sm:grid-cols-2">
-          {teams.map((t) => {
+          {teamPage.rows.map((t) => {
             const leads = t.team_members.filter((m) => m.role === "lead").map((m) => names.get(m.user_id));
             return (
               <li key={t.id}>
@@ -81,6 +107,9 @@ async function Teams({ params }: { params: PageProps<"/o/[orgSlug]/teams">["para
             );
           })}
         </ul>
+            <Pagination {...teamPage} />
+          </Results>
+        </ListArea>
       ) : (
         <p className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">No teams yet.</p>
       )}
@@ -100,10 +129,10 @@ async function Teams({ params }: { params: PageProps<"/o/[orgSlug]/teams">["para
             />
           ) : null}
         </CardHeader>
-        <CardContent>
+        <CardContent className="group/list">
           {departments.length ? (
             <ul className="divide-y rounded-lg border">
-              {departments.map((d) => (
+              {departmentPage.rows.map((d) => (
                 <li key={d.id} className="flex flex-wrap items-center gap-2 p-3">
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium">{d.name}</p>
@@ -141,6 +170,7 @@ async function Teams({ params }: { params: PageProps<"/o/[orgSlug]/teams">["para
           ) : (
             <p className="text-sm text-muted-foreground">No departments yet.</p>
           )}
+          <Pagination {...departmentPage} param="departmentsPage" />
         </CardContent>
       </Card>
     </div>

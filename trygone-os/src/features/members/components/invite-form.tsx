@@ -17,19 +17,21 @@ export function InviteForm({
   projects,
   defaultRoleKey,
   defaultProjectId,
+  defaultEmail,
 }: {
   orgSlug: string;
   roles: RoleOption[];
   projects: { id: string; key: string; name: string }[];
   defaultRoleKey?: string;
   defaultProjectId?: string;
+  defaultEmail?: string;
 }) {
   const grantable = roles.filter((r) => r.grantable);
   const initialRole =
     grantable.find((r) => r.key === defaultRoleKey) ?? grantable.find((r) => r.key === "employee") ?? grantable[0];
 
   const { pending, run } = useServerAction();
-  const [emails, setEmails] = useState("");
+  const [emails, setEmails] = useState(defaultEmail ?? "");
   const [roleId, setRoleId] = useState(initialRole?.id ?? "");
   const [message, setMessage] = useState("");
   const [projectIds, setProjectIds] = useState<string[]>(

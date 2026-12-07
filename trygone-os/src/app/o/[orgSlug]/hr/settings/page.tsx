@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { ActionButton } from "@/components/forms/action-button";
 import { ConfirmButton } from "@/components/forms/confirm-button";
+import { Pagination } from "@/components/filters/pagination";
 import { FormDialog, type FieldSpec } from "@/components/forms/form-dialog";
 import {
   addHoliday,
@@ -18,15 +19,16 @@ import {
 import { getHolidays, getHrContext, getLeaveTypes } from "@/features/hr/queries";
 import { getDirectory } from "@/features/members/directory";
 import { formatDate } from "@/lib/format";
+import { pageParam, paginate } from "@/lib/list-params";
 
 export const metadata: Metadata = { title: "HR settings" };
 
 type Props = PageProps<"/o/[orgSlug]/hr/settings">;
 
-export default function HrSettingsPage({ params }: Props) {
+export default function HrSettingsPage({ params, searchParams }: Props) {
   return (
     <Suspense fallback={<Skeleton className="h-96 w-full" />}>
-      <Settings params={params} />
+      <Settings params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
@@ -37,8 +39,8 @@ const typeFields: FieldSpec[] = [
   { name: "isPaid", label: "Paid leave", type: "checkbox" },
 ];
 
-async function Settings({ params }: Pick<Props, "params">) {
-  const { orgSlug } = await params;
+async function Settings({ params, searchParams }: Props) {
+  const [{ orgSlug }, query] = await Promise.all([params, searchParams]);
   const { org, today, canManageHr } = await getHrContext(orgSlug);
   if (!canManageHr) notFound();
   const year = today.slice(0, 4);
@@ -47,6 +49,7 @@ async function Settings({ params }: Pick<Props, "params">) {
     getHolidays(org.id, `${year}-01-01`),
     getDirectory(org.id),
   ]);
+  const holidayPage = paginate(holidays, pageParam(query));
 
   return (
     <div className="space-y-6">
@@ -163,10 +166,10 @@ async function Settings({ params }: Pick<Props, "params">) {
             submitLabel="Add"
           />
         </CardHeader>
-        <CardContent>
+        <CardContent className="group/list">
           {holidays.length ? (
             <ul className="divide-y rounded-lg border">
-              {holidays.map((h) => (
+              {holidayPage.rows.map((h) => (
                 <li key={h.id} className="flex items-center gap-3 p-3 text-sm">
                   <span className="flex-1">{h.name}</span>
                   <span className="text-muted-foreground">{formatDate(h.holiday_date)}</span>
@@ -186,6 +189,7 @@ async function Settings({ params }: Pick<Props, "params">) {
           ) : (
             <p className="text-sm text-muted-foreground">No holidays added yet. Weekends are already excluded.</p>
           )}
+          <Pagination {...holidayPage} />
         </CardContent>
       </Card>
     </div>

@@ -21,16 +21,16 @@ export const metadata: Metadata = { title: "Employee" };
 
 type Props = PageProps<"/o/[orgSlug]/hr/employees/[userId]">;
 
-export default function EmployeePage({ params }: Props) {
+export default function EmployeePage({ params, searchParams }: Props) {
   return (
     <Suspense fallback={<Skeleton className="h-96 w-full" />}>
-      <Employee params={params} />
+      <Employee params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Employee({ params }: Pick<Props, "params">) {
-  const { orgSlug, userId } = await params;
+async function Employee({ params, searchParams }: Props) {
+  const [{ orgSlug, userId }, query] = await Promise.all([params, searchParams]);
   const hr = await getHrContext(orgSlug);
   if (!hr.canViewEmployees) notFound();
   const { org } = hr;
@@ -133,7 +133,7 @@ async function Employee({ params }: Pick<Props, "params">) {
 
       {can(org, "hr.view") ? <PersonalDetailsCard userId={userId} /> : null}
 
-      <ProfileCertificates org={org} userId={userId} memberNumber={person.memberNumber} />
+      <ProfileCertificates org={org} userId={userId} memberNumber={person.memberNumber} query={query} />
 
       {canSeeRecords ? (
         <Card>

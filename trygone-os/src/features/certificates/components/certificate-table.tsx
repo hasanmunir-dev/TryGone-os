@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ConfirmButton } from "@/components/forms/confirm-button";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { formatDate } from "@/lib/format";
-import { discardCertificate, revokeCertificate } from "../actions";
+import { discardCertificate, linkLetter, revokeCertificate } from "../actions";
 import { certificateFileName } from "../fields";
 import type { CertificateRow } from "../queries";
 import { DOCUMENT_TYPES, sectionOf } from "../sections";
@@ -19,6 +19,8 @@ export function CertificateTable({
   manage,
   empty,
   timeZone,
+  linkTo,
+  canInvite,
 }: {
   /** Zone to show issue dates in; UTC when omitted. */
   timeZone?: string;
@@ -29,6 +31,10 @@ export function CertificateTable({
   /** Revoke published ones and remove unfinished ones. */
   manage?: boolean;
   empty: string;
+  /** Members an unlinked letter can be given to. */
+  linkTo?: { userId: string; name: string; email: string }[];
+  /** Offer to invite the person an unlinked letter was emailed to. */
+  canInvite?: boolean;
 }) {
   if (!rows.length) return <p className="text-sm text-muted-foreground">{empty}</p>;
 
@@ -61,6 +67,11 @@ export function CertificateTable({
                     ) : (
                       <span className="font-medium">{c.recipientName}</span>
                     )}
+                    {!c.userId ? (
+                      <div className="text-xs text-muted-foreground">
+                        {c.recipientEmail ? `${c.recipientEmail} · ` : ""}No account linked
+                      </div>
+                    ) : null}
                     {number !== null ? <div className="text-xs text-muted-foreground">ID {number}</div> : null}
                   </TableCell>
                 ) : null}
@@ -109,6 +120,38 @@ export function CertificateTable({
                           </a>
                         )}
                       </>
+                    ) : null}
+                    {manage && !c.userId && !c.revokedAt && c.recipientEmail && canInvite ? (
+                      <Link
+                        href={`/o/${orgSlug}/people?email=${encodeURIComponent(c.recipientEmail)}`}
+                        className={buttonVariants({ variant: "ghost", size: "xs" })}
+                      >
+                        Invite
+                      </Link>
+                    ) : null}
+                    {manage && letter && published && !c.userId && linkTo?.length ? (
+                      <FormDialog
+                        label="Link to member"
+                        size="xs"
+                        variant="ghost"
+                        title={`Link ${c.recipientName}'s letter`}
+                        description="The member will see this letter, including any pay details in it. A letter can only be linked once, so check you pick the right person."
+                        fields={[
+                          {
+                            name: "userId",
+                            label: "Member",
+                            type: "select",
+                            required: true,
+                            options: [
+                              { value: "", label: "Choose a member" },
+                              ...linkTo.map((m) => ({ value: m.userId, label: `${m.name} · ${m.email}` })),
+                            ],
+                          },
+                        ]}
+                        initial={{ userId: linkTo.find((m) => m.email.toLowerCase() === c.recipientEmail)?.userId ?? "" }}
+                        action={linkLetter.bind(null, { orgSlug, id: c.id })}
+                        submitLabel="Link letter"
+                      />
                     ) : null}
                     {manage && published ? (
                       <FormDialog

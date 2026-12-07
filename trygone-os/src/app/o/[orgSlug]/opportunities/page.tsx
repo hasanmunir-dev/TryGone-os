@@ -7,11 +7,14 @@ import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NoAccess } from "@/components/shell/page-header";
+import { PillFilter, SearchFilter, SelectFilter } from "@/components/filters/controls";
+import { FilterBar, ListArea, NoMatches, Results } from "@/components/filters/list";
+import { Pagination } from "@/components/filters/pagination";
 import { KindBadge, ListingStatusBadge } from "@/features/opportunities/components/badges";
-import { isListingKind, KIND_CONFIG, LISTING_KINDS } from "@/features/opportunities/kinds";
-import { getApplicationCounts, getListings, getOpportunitiesContext } from "@/features/opportunities/queries";
+import { KIND_CONFIG, LISTING_KINDS, LISTING_STATUSES } from "@/features/opportunities/kinds";
+import { getApplicationCounts, getListingPage, getOpportunitiesContext } from "@/features/opportunities/queries";
 import { formatDate } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { choiceParam, pageParam, textParam } from "@/lib/list-params";
 
 export const metadata: Metadata = { title: "Opportunities" };
 
@@ -26,8 +29,7 @@ export default function ListingsPage(props: Props) {
 }
 
 async function ListingsPageContent({ params, searchParams }: Props) {
-  const { orgSlug } = await params;
-  const { kind: rawKind } = await searchParams;
+  const [{ orgSlug }, query] = await Promise.all([params, searchParams]);
   const ctx = await getOpportunitiesContext(orgSlug);
   if (!ctx.canManage) {
     // Reviewers without listing rights start at the applications.
@@ -35,36 +37,38 @@ async function ListingsPageContent({ params, searchParams }: Props) {
     return <NoAccess permission="opportunities.manage" />;
   }
   const base = `/o/${ctx.org.slug}/opportunities`;
-  const kind = isListingKind(rawKind) ? rawKind : undefined;
+  const kind = choiceParam(query, "kind", LISTING_KINDS);
+  const status = choiceParam(query, "status", Object.keys(LISTING_STATUSES));
+  const q = textParam(query, "q");
   const [listings, counts] = await Promise.all([
-    getListings(ctx.org.id, kind),
+    getListingPage(ctx.org.id, { kind, status, search: q }, pageParam(query)),
     ctx.canReview ? getApplicationCounts(ctx.org.id) : Promise.resolve(new Map<string, { total: number; new: number }>()),
   ]);
 
   return (
-    <div className="space-y-4">
+    <ListArea>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Filter by kind" className="flex flex-wrap gap-1.5">
-          {[undefined, ...LISTING_KINDS].map((k) => (
-            <Link
-              key={k ?? "all"}
-              href={k ? `${base}?kind=${k}` : base}
-              aria-current={k === kind ? "page" : undefined}
-              className={cn(
-                "rounded-full border px-3 py-1 text-sm",
-                k === kind ? "border-primary bg-primary/5 font-medium" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {k ? KIND_CONFIG[k].plural : "All"}
-            </Link>
-          ))}
-        </nav>
+        <PillFilter
+          name="kind"
+          label="Filter by kind"
+          value={kind ?? ""}
+          options={[{ value: "", label: "All" }, ...LISTING_KINDS.map((k) => ({ value: k, label: KIND_CONFIG[k].plural }))]}
+        />
         <Link href={`${base}/new${kind ? `?kind=${kind}` : ""}`} className={buttonVariants()}>
           <PlusIcon data-icon="inline-start" /> New
         </Link>
       </div>
-
-      {listings.length ? (
+      <FilterBar>
+        <SearchFilter value={q} label="Search listings" />
+        <SelectFilter
+          name="status"
+          label="Filter by status"
+          value={status ?? ""}
+          options={[{ value: "", label: "Any status" }, ...Object.entries(LISTING_STATUSES).map(([value, label]) => ({ value, label }))]}
+        />
+      </FilterBar>
+      <Results>
+      {listings.total ? (
         <div className="overflow-x-auto rounded-lg border">
           <Table>
             <TableHeader>
@@ -77,7 +81,7 @@ async function ListingsPageContent({ params, searchParams }: Props) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {listings.map((l) => {
+              {listings.rows.map((l) => {
                 const c = counts.get(l.id);
                 return (
                   <TableRow key={l.id}>
@@ -110,6 +114,8 @@ async function ListingsPageContent({ params, searchParams }: Props) {
             </TableBody>
           </Table>
         </div>
+      ) : q || kind || status ? (
+        <NoMatches />
       ) : (
         <div className="rounded-xl border border-dashed p-10 text-center">
           <p className="font-serif text-2xl">Nothing here yet</p>
@@ -118,6 +124,8 @@ async function ListingsPageContent({ params, searchParams }: Props) {
           </p>
         </div>
       )}
-    </div>
+        <Pagination {...listings} />
+      </Results>
+    </ListArea>
   );
 }

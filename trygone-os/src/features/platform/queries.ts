@@ -1,12 +1,12 @@
 import "server-only";
+import { fetchPage, likeTerm } from "@/lib/list-params";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requirePlatformAdmin } from "@/lib/platform/admin";
+import type { Database } from "@/types/database.types";
 
 // Read models for the platform admin area. Every function authorizes the
 // caller first (fresh platform_admins check), then reads with the service
 // role. Never cached: admins should always see current state.
-
-const PAGE_SIZE = 50;
 
 function countBy<T>(rows: T[], key: (r: T) => string) {
   const out: Record<string, number> = {};
@@ -51,35 +51,27 @@ export type OrgStatusFilter = "all" | "active" | "suspended" | "archived";
 export async function listOrganizations({ q, status, page }: { q?: string; status?: OrgStatusFilter; page?: number }) {
   await requirePlatformAdmin();
   const db = createAdminClient();
-  const p = Math.max(1, page ?? 1);
+  const term = likeTerm(q ?? "");
 
-  let query = db
-    .from("organizations")
-    .select("id, name, slug, created_at, suspended_at, deleted_at", { count: "exact" })
-    .order("created_at", { ascending: false })
-    .range((p - 1) * PAGE_SIZE, p * PAGE_SIZE - 1);
-  if (q) {
-    const term = q.replace(/[%,()]/g, " ").trim();
-    query = query.or(`name.ilike.%${term}%,slug.ilike.%${term}%`);
-  }
-  if (status === "active") query = query.is("suspended_at", null).is("deleted_at", null);
-  if (status === "suspended") query = query.not("suspended_at", "is", null);
-  if (status === "archived") query = query.not("deleted_at", "is", null);
-
-  const { data, count, error } = await query;
-  if (error) throw new Error(error.message);
-  const ids = (data ?? []).map((o) => o.id);
+  const result = await fetchPage((from, to) => {
+    let query = db
+      .from("organizations")
+      .select("id, name, slug, created_at, suspended_at, deleted_at", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .order("id");
+    if (term) query = query.or(`name.ilike.%${term}%,slug.ilike.%${term}%`);
+    if (status === "active") query = query.is("suspended_at", null).is("deleted_at", null);
+    if (status === "suspended") query = query.not("suspended_at", "is", null);
+    if (status === "archived") query = query.not("deleted_at", "is", null);
+    return query.range(from, to);
+  }, page ?? 1);
+  const ids = result.rows.map((o) => o.id);
   const members = ids.length
     ? (await db.from("organization_memberships").select("organization_id").in("organization_id", ids).eq("status", "active")).data ?? []
     : [];
   const memberCounts = countBy(members, (m) => m.organization_id);
 
-  return {
-    rows: (data ?? []).map((o) => ({ ...o, members: memberCounts[o.id] ?? 0 })),
-    total: count ?? 0,
-    page: p,
-    pageSize: PAGE_SIZE,
-  };
+  return { ...result, rows: result.rows.map((o) => ({ ...o, members: memberCounts[o.id] ?? 0 })) };
 }
 
 export async function getOrganizationDetail(id: string) {
@@ -102,7 +94,7 @@ export async function getOrganizationDetail(id: string) {
       .eq("target_type", "organization")
       .eq("target_id", id)
       .order("created_at", { ascending: false })
-      .limit(20),
+      .limit(500),
   ]);
   if (!org.data) return null;
 
@@ -137,21 +129,19 @@ export async function getOrganizationDetail(id: string) {
 export async function listUsers({ q, page }: { q?: string; page?: number }) {
   await requirePlatformAdmin();
   const db = createAdminClient();
-  const p = Math.max(1, page ?? 1);
+  const term = likeTerm(q ?? "");
 
-  let query = db
-    .from("profiles")
-    .select("id, email, full_name, created_at", { count: "exact" })
-    .order("created_at", { ascending: false })
-    .range((p - 1) * PAGE_SIZE, p * PAGE_SIZE - 1);
-  if (q) {
-    const term = q.replace(/[%,()]/g, " ").trim();
-    query = query.or(`email.ilike.%${term}%,full_name.ilike.%${term}%`);
-  }
-  const { data, count, error } = await query;
-  if (error) throw new Error(error.message);
+  const result = await fetchPage((from, to) => {
+    let query = db
+      .from("profiles")
+      .select("id, email, full_name, created_at", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .order("id");
+    if (term) query = query.or(`email.ilike.%${term}%,full_name.ilike.%${term}%`);
+    return query.range(from, to);
+  }, page ?? 1);
 
-  const ids = (data ?? []).map((u) => u.id);
+  const ids = result.rows.map((u) => u.id);
   const [memberships, admins] = ids.length
     ? await Promise.all([
         db.from("organization_memberships").select("user_id").in("user_id", ids).eq("status", "active"),
@@ -162,10 +152,8 @@ export async function listUsers({ q, page }: { q?: string; page?: number }) {
   const adminSet = new Set((admins.data ?? []).map((a) => a.user_id));
 
   return {
-    rows: (data ?? []).map((u) => ({ ...u, organizations: orgCounts[u.id] ?? 0, isPlatformAdmin: adminSet.has(u.id) })),
-    total: count ?? 0,
-    page: p,
-    pageSize: PAGE_SIZE,
+    ...result,
+    rows: result.rows.map((u) => ({ ...u, organizations: orgCounts[u.id] ?? 0, isPlatformAdmin: adminSet.has(u.id) })),
   };
 }
 
@@ -188,7 +176,7 @@ export async function getUserDetail(id: string) {
       .in("target_type", ["user", "platform_admin"])
       .eq("target_id", id)
       .order("created_at", { ascending: false })
-      .limit(20),
+      .limit(500),
   ]);
   const user = auth.data?.user;
   if (!user && !profile.data) return null;
@@ -218,72 +206,107 @@ export async function getUserDetail(id: string) {
   };
 }
 
-export async function getEmailOperations() {
+export async function getEmailOperations(filters: {
+  failedPage: number;
+  page: number;
+  search?: string;
+  status?: Database["public"]["Enums"]["email_status"];
+}) {
   await requirePlatformAdmin();
   const db = createAdminClient();
   const statuses = ["queued", "processing", "sent", "failed", "suppressed", "cancelled"] as const;
   const head = { count: "exact" as const, head: true };
+  const term = likeTerm(filters.search ?? "");
 
   const [counts, failed, logs, suppressions] = await Promise.all([
     Promise.all(statuses.map((s) => db.from("email_outbox").select("id", head).eq("status", s))),
-    db
-      .from("email_outbox")
-      .select("id, template, to_email, attempts, last_error, created_at")
-      .eq("status", "failed")
-      .order("created_at", { ascending: false })
-      .limit(50),
-    db
-      .from("email_logs")
-      .select("id, template, to_email, subject, status, failure_reason, created_at, organization:organizations(name, slug)")
-      .order("created_at", { ascending: false })
-      .limit(100),
+    fetchPage(
+      (from, to) =>
+        db
+          .from("email_outbox")
+          .select("id, template, to_email, attempts, last_error, created_at", { count: "exact" })
+          .eq("status", "failed")
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(from, to),
+      filters.failedPage,
+      10,
+    ),
+    fetchPage((from, to) => {
+      let query = db
+        .from("email_logs")
+        .select("id, template, to_email, subject, status, failure_reason, created_at, organization:organizations(name, slug)", {
+          count: "exact",
+        })
+        .order("created_at", { ascending: false })
+        .order("id");
+      if (filters.status) query = query.eq("status", filters.status);
+      if (term) query = query.or(`to_email.ilike.%${term}%,subject.ilike.%${term}%,template.ilike.%${term}%`);
+      return query.range(from, to);
+    }, filters.page),
     db.from("email_suppressions").select("email", head),
   ]);
 
   return {
     outbox: Object.fromEntries(statuses.map((s, i) => [s, counts[i].count ?? 0])) as Record<(typeof statuses)[number], number>,
-    failed: failed.data ?? [],
-    logs: logs.data ?? [],
+    failed,
+    logs,
     suppressed: suppressions.count ?? 0,
   };
 }
 
-export async function listAuditLog({ targetType, page }: { targetType?: string; page?: number }) {
+export async function listAuditLog({ targetType, search, page }: { targetType?: string; search?: string; page: number }) {
   await requirePlatformAdmin();
-  const p = Math.max(1, page ?? 1);
-  let query = createAdminClient()
-    .from("platform_audit_log")
-    .select("id, actor_email, action, target_type, target_id, summary, details, created_at", { count: "exact" })
-    .order("created_at", { ascending: false })
-    .range((p - 1) * 100, p * 100 - 1);
-  if (targetType) query = query.eq("target_type", targetType);
-  const { data, count, error } = await query;
-  if (error) throw new Error(error.message);
-  return { rows: data ?? [], total: count ?? 0, page: p, pageSize: 100 };
+  const db = createAdminClient();
+  const term = likeTerm(search ?? "");
+  return fetchPage((from, to) => {
+    let query = db
+      .from("platform_audit_log")
+      .select("id, actor_email, action, target_type, target_id, summary, details, created_at", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .order("id");
+    if (targetType) query = query.eq("target_type", targetType);
+    if (term) query = query.or(`summary.ilike.%${term}%,actor_email.ilike.%${term}%,action.ilike.%${term}%`);
+    return query.range(from, to);
+  }, page);
 }
 
-export async function listErrors() {
+export async function listErrors({ search, page }: { search?: string; page: number }) {
   await requirePlatformAdmin();
-  const { data, error } = await createAdminClient()
-    .from("app_errors")
-    .select("id, message, digest, method, path, stack, created_at")
-    .order("created_at", { ascending: false })
-    .limit(100);
-  if (error) throw new Error(error.message);
-  return data ?? [];
+  const db = createAdminClient();
+  const term = likeTerm(search ?? "");
+  return fetchPage((from, to) => {
+    let query = db
+      .from("app_errors")
+      .select("id, message, digest, method, path, stack, created_at", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .order("id");
+    if (term) query = query.or(`message.ilike.%${term}%,path.ilike.%${term}%,digest.ilike.%${term}%`);
+    return query.range(from, to);
+  }, page);
 }
 
-export async function listAccessRequests() {
+export async function listAccessRequests({ status, search, page }: { status: string; search?: string; page: number }) {
   await requirePlatformAdmin();
-  const { data, error } = await createAdminClient()
-    .from("access_requests")
-    .select(
-      "id, organization_name, contact_name, email, phone, website, team_size, message, status, decision_note, decided_at, organization_id, created_at",
-    )
-    .order("created_at", { ascending: false })
-    .limit(200);
-  if (error) throw new Error(error.message);
-  return data ?? [];
+  const db = createAdminClient();
+  const term = likeTerm(search ?? "");
+  return fetchPage(
+    (from, to) => {
+      let query = db
+        .from("access_requests")
+        .select(
+          "id, organization_name, contact_name, email, phone, website, team_size, message, status, decision_note, decided_at, organization_id, created_at",
+          { count: "exact" },
+        )
+        .eq("status", status)
+        .order("created_at", { ascending: false })
+        .order("id");
+      if (term) query = query.or(`organization_name.ilike.%${term}%,contact_name.ilike.%${term}%,email.ilike.%${term}%`);
+      return query.range(from, to);
+    },
+    page,
+    10,
+  );
 }
 
 export async function countPendingRequests() {

@@ -7,6 +7,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getOrganizationDetail } from "@/features/platform/queries";
+import { SearchFilter, SelectFilter } from "@/components/filters/controls";
+import { FilterBar, ListArea, NoMatches, Results } from "@/components/filters/list";
+import { Pagination } from "@/components/filters/pagination";
+import { choiceParam, matches, pageParam, paginate, textParam } from "@/lib/list-params";
 import {
   archiveOrganization,
   reactivateOrganization,
@@ -18,24 +22,31 @@ import { AdminActionButton } from "@/features/platform/components/admin-action-b
 import { AddMemberForm, MemberRoleSelect, RenameOrganizationForm } from "@/features/platform/components/org-member-controls";
 import { fmtDate, fmtDateTime, OrgStatusBadge } from "@/features/platform/components/format";
 
-export default function AdminOrganizationPage({ params }: PageProps<"/admin/organizations/[id]">) {
+export default function AdminOrganizationPage({ params, searchParams }: PageProps<"/admin/organizations/[id]">) {
   return (
     <div className="mx-auto max-w-6xl">
       <Suspense fallback={<Skeleton className="h-96 w-full" />}>
-        <Organization params={params} />
+        <Organization params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Organization({ params }: { params: PageProps<"/admin/organizations/[id]">["params"] }) {
-  const { id } = await params;
+async function Organization({ params, searchParams }: PageProps<"/admin/organizations/[id]">) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const detail = await getOrganizationDetail(id);
   if (!detail) notFound();
   const { org, members, roles, pendingInvitations, audit } = detail;
   const active = members.filter((m) => m.status === "active");
   const roleOptions = roles.map((r) => ({ key: r.key, name: r.name }));
+  const q = textParam(query, "q");
+  const status = choiceParam(query, "status", ["active", "suspended", "removed"]);
+  const memberPage = paginate(
+    members.filter((m) => matches(q, m.name, m.email) && (!status || m.status === status)),
+    pageParam(query),
+  );
+  const history = paginate(audit, pageParam(query, "historyPage"), 10);
 
   return (
     <div className="space-y-6">
@@ -132,6 +143,23 @@ async function Organization({ params }: { params: PageProps<"/admin/organization
         </CardHeader>
         <CardContent className="space-y-5">
           <AddMemberForm orgId={org.id} roles={roleOptions} />
+          <ListArea>
+            <FilterBar>
+              <SearchFilter value={q} label="Search members" />
+              <SelectFilter
+                name="status"
+                label="Filter by status"
+                value={status ?? ""}
+                options={[
+                  { value: "", label: "Any status" },
+                  { value: "active", label: "Active" },
+                  { value: "suspended", label: "Suspended" },
+                  { value: "removed", label: "Removed" },
+                ]}
+              />
+            </FilterBar>
+            <Results>
+          {memberPage.total ? null : <NoMatches />}
           <div className="overflow-x-auto rounded-lg border">
             <Table>
               <TableHeader>
@@ -144,7 +172,7 @@ async function Organization({ params }: { params: PageProps<"/admin/organization
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {members.map((m) => (
+                {memberPage.rows.map((m) => (
                   <TableRow key={m.membershipId} className={m.status !== "active" ? "opacity-60" : undefined}>
                     <TableCell>
                       <Link href={`/admin/users/${m.userId}`} className="font-medium hover:underline">
@@ -192,6 +220,9 @@ async function Organization({ params }: { params: PageProps<"/admin/organization
               </TableBody>
             </Table>
           </div>
+              <Pagination {...memberPage} />
+            </Results>
+          </ListArea>
         </CardContent>
       </Card>
 
@@ -199,10 +230,10 @@ async function Organization({ params }: { params: PageProps<"/admin/organization
         <CardHeader>
           <CardTitle className="font-serif text-xl font-normal">Admin history</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="group/list">
           {audit.length ? (
             <ul className="divide-y text-sm">
-              {audit.map((a) => (
+              {history.rows.map((a) => (
                 <li key={a.id} className="flex flex-col py-2 sm:flex-row sm:justify-between">
                   <span>{a.summary}</span>
                   <span className="text-xs text-muted-foreground">
@@ -214,6 +245,7 @@ async function Organization({ params }: { params: PageProps<"/admin/organization
           ) : (
             <p className="text-sm text-muted-foreground">No platform admin actions on this organization yet.</p>
           )}
+          <Pagination {...history} param="historyPage" />
         </CardContent>
       </Card>
     </div>

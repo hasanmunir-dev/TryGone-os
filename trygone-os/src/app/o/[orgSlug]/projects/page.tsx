@@ -5,29 +5,40 @@ import { FolderKanbanIcon, LockIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/shell/page-header";
+import { SearchFilter, SelectFilter } from "@/components/filters/controls";
+import { FilterBar, ListArea, NoMatches, Results } from "@/components/filters/list";
+import { Pagination } from "@/components/filters/pagination";
 import { NewProjectDialog } from "@/features/projects/components/new-project-dialog";
 import { PROJECT_STATUSES } from "@/features/projects/meta";
 import { getProjects } from "@/features/projects/queries";
 import { getOrganization } from "@/lib/auth/dal";
+import { CARD_PAGE_SIZE, choiceParam, matches, pageParam, paginate, textParam } from "@/lib/list-params";
 import { can } from "@/lib/permissions/keys";
 
 export const metadata: Metadata = { title: "Projects" };
 
-export default function ProjectsPage({ params }: PageProps<"/o/[orgSlug]/projects">) {
+export default function ProjectsPage({ params, searchParams }: PageProps<"/o/[orgSlug]/projects">) {
   return (
     <div className="mx-auto max-w-5xl">
       <Suspense fallback={<Skeleton className="h-96 w-full" />}>
-        <Projects params={params} />
+        <Projects params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Projects({ params }: { params: PageProps<"/o/[orgSlug]/projects">["params"] }) {
-  const { orgSlug } = await params;
+async function Projects({ params, searchParams }: PageProps<"/o/[orgSlug]/projects">) {
+  const [{ orgSlug }, query] = await Promise.all([params, searchParams]);
   const org = await getOrganization(orgSlug);
   const projects = await getProjects(org.id);
   const canCreate = can(org, "projects.create");
+  const q = textParam(query, "q");
+  const status = choiceParam(query, "status", Object.keys(PROJECT_STATUSES));
+  const page = paginate(
+    projects.filter((p) => matches(q, p.name, p.key, p.description) && (!status || p.status === status)),
+    pageParam(query),
+    CARD_PAGE_SIZE,
+  );
 
   return (
     <>
@@ -37,8 +48,23 @@ async function Projects({ params }: { params: PageProps<"/o/[orgSlug]/projects">
         actions={canCreate ? <NewProjectDialog orgSlug={org.slug} /> : undefined}
       />
       {projects.length ? (
+        <ListArea>
+          <FilterBar>
+            <SearchFilter value={q} label="Search projects" />
+            <SelectFilter
+              name="status"
+              label="Filter by status"
+              value={status ?? ""}
+              options={[
+                { value: "", label: "Any status" },
+                ...Object.entries(PROJECT_STATUSES).map(([value, label]) => ({ value, label })),
+              ]}
+            />
+          </FilterBar>
+          <Results>
+        {page.total ? null : <NoMatches />}
         <ul className="grid gap-4 sm:grid-cols-2">
-          {projects.map((p) => (
+          {page.rows.map((p) => (
             <li key={p.id}>
               <Link
                 href={`/o/${org.slug}/projects/${p.key}`}
@@ -66,6 +92,9 @@ async function Projects({ params }: { params: PageProps<"/o/[orgSlug]/projects">
             </li>
           ))}
         </ul>
+            <Pagination {...page} />
+          </Results>
+        </ListArea>
       ) : (
         <div className="rounded-xl border bg-card p-10 text-center">
           <FolderKanbanIcon className="mx-auto mb-3 size-6 text-muted-foreground" />
