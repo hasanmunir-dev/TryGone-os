@@ -1,5 +1,6 @@
 import {
   AwardIcon,
+  FileTextIcon,
   BriefcaseBusinessIcon,
   MegaphoneIcon,
   Users2Icon,
@@ -39,6 +40,7 @@ export const NAV: NavSection[] = [
       { label: "My tasks", href: "/tasks", icon: ListChecksIcon },
       { label: "Messages", href: "/messages", icon: MessagesSquareIcon, client: true },
       { label: "Certificates", href: "/certificates", icon: AwardIcon },
+      { label: "Letters", href: "/letters", icon: FileTextIcon },
       { label: "Opportunities", href: "/opportunities", icon: MegaphoneIcon, permission: ["opportunities.manage", "opportunities.applications"] },
     ],
   },
@@ -80,6 +82,7 @@ export const SEGMENT_LABELS: Record<string, string> = {
   reviews: "Reviews",
   sprints: "Sprints",
   certificates: "Certificates",
+  letters: "Letters",
   new: "Generate",
   templates: "Templates",
   add: "Add",

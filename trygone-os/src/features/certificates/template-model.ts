@@ -1,4 +1,4 @@
-// What a certificate template is. Shared by the browser and the server.
+// What a certificate or letter template is. Shared by the browser and the server.
 
 import { z } from "zod";
 
@@ -34,11 +34,10 @@ export function isExportSize(size: PageSize, width: number, height: number) {
 
 export const MAX_TEMPLATE_BYTES = 3 * 1024 * 1024; // matches the database
 export const MAX_VARIABLES = 40;
-export const MAX_LENGTH = { text: 200, long_text: 600 } as const;
+export const MAX_LENGTH = { text: 200, long_text: 1500 } as const;
 
 /** Filled in by the app: organizations don't configure these. */
-export const AUTOMATIC_VARIABLES = ["recipient_name", "certificate_id", "member_id", "organization_logo"] as const;
-export const REQUIRED_PLACEHOLDERS = ["recipient_name", "certificate_id"] as const;
+export const AUTOMATIC_VARIABLES = ["recipient_name", "certificate_id", "document_id", "member_id", "organization_logo"] as const;
 
 export const isAutomatic = (key: string) => (AUTOMATIC_VARIABLES as readonly string[]).includes(key);
 
@@ -48,6 +47,8 @@ const variable = z.object({
   type: z.enum(["text", "long_text", "image"]),
   default: z.string().max(MAX_LENGTH.long_text),
   required: z.boolean(),
+  /** "wording": the fixed text of a document, folded away until someone wants to change it. */
+  group: z.enum(["wording"]).optional(),
 });
 
 export const variableList = z.array(variable).max(MAX_VARIABLES, `Use at most ${MAX_VARIABLES} variables.`);

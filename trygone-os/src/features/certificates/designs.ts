@@ -4,8 +4,9 @@
 import { toBlob } from "./download";
 import { defaultWording, FIELDS, type CertificateWording } from "./fields";
 import { FONT_FAMILIES, loadCertificateFonts } from "./fonts";
-import { drawTemplate } from "./html-template";
+import { drawTemplate, overflowsPage } from "./html-template";
 import { drawCertificate, type Picture } from "./render";
+import type { DocumentType } from "./sections";
 import {
   EXPORT_SCALES,
   exportDimensions,
@@ -48,12 +49,17 @@ export type Design = {
   logoKey: string | null;
   pageSize: PageSize;
   draw: (canvas: HTMLCanvasElement, input: DrawInput) => Promise<void>;
+  /** Whether the text runs off the page. Only HTML templates can. */
+  overflows: (input: DrawInput) => Promise<boolean>;
 };
 
 export type TemplateData = {
   id: string;
   name: string;
   kind: "builtin" | "html";
+  documentType: DocumentType;
+  /** Which built-in design, when the app provides it. */
+  builtinKey: string | null;
   pageSize: PageSize;
   html: string;
   variables: TemplateVariable[];
@@ -94,6 +100,7 @@ function builtinDesign(organization: OrganizationData): Design {
     ],
     logoKey: "logo",
     pageSize: "a4-landscape",
+    overflows: async () => false,
     async draw(canvas, { values, recipientName, certificateId, images }) {
       await loadCertificateFonts([recipientName, ...Object.values(values)].join(" "));
       drawCertificate(
@@ -110,7 +117,10 @@ function builtinDesign(organization: OrganizationData): Design {
   };
 }
 
-function htmlDesign(template: Omit<TemplateData, "id" | "name" | "kind">, organization: OrganizationData): Design {
+/** What an HTML template needs to be drawn. */
+type Markup = Pick<TemplateData, "html" | "variables" | "pageSize">;
+
+function htmlDesign(template: Markup, organization: OrganizationData): Design {
   const text = template.variables.filter((v) => v.type !== "image");
   const fallback: Record<string, string> = {
     date: organization.today,
@@ -121,13 +131,28 @@ function htmlDesign(template: Omit<TemplateData, "id" | "name" | "kind">, organi
   const preferred = ["program_name", "date"].filter((k) => keys.includes(k));
   const usesLogo = /\{\{\s*organization_logo\s*\}\}/i.test(template.html);
   const page = PAGE_SIZES[template.pageSize];
+  const content = ({ values, recipientName, certificateId, memberNumber, images }: DrawInput) => ({
+    values: {
+      ...values,
+      recipient_name: recipientName,
+      certificate_id: certificateId,
+      document_id: certificateId,
+      member_id: memberNumber === null ? "" : String(memberNumber),
+    },
+    images: Object.fromEntries(
+      [...template.variables.filter((v) => v.type === "image").map((v) => v.key), "organization_logo"].map((key) => [
+        key,
+        images[key]?.dataUrl ?? "",
+      ]),
+    ),
+  });
 
   return {
     fields: text.map((v) => ({
       key: v.key,
       label: v.label,
       max: MAX_LENGTH[v.type === "long_text" ? "long_text" : "text"],
-      group: "main",
+      group: v.group === "wording" ? "more" : "main",
       required: v.required,
       multiline: v.type === "long_text",
     })),
@@ -139,31 +164,17 @@ function htmlDesign(template: Omit<TemplateData, "id" | "name" | "kind">, organi
     ],
     logoKey: usesLogo ? "organization_logo" : null,
     pageSize: template.pageSize,
-    async draw(canvas, { values, recipientName, certificateId, memberNumber, images }) {
-      await drawTemplate(
-        canvas,
-        template.html,
-        {
-          values: {
-            ...values,
-            recipient_name: recipientName,
-            certificate_id: certificateId,
-            member_id: memberNumber === null ? "" : String(memberNumber),
-          },
-          images: Object.fromEntries(
-            [...template.variables.filter((v) => v.type === "image").map((v) => v.key), "organization_logo"].map(
-              (key) => [key, images[key]?.dataUrl ?? ""],
-            ),
-          ),
-        },
-        page,
-      );
-    },
+    draw: (canvas, input) => drawTemplate(canvas, template.html, content(input), page),
+    overflows: (input) => overflowsPage(template.html, content(input), page),
   };
 }
 
-export function createDesign(template: Omit<TemplateData, "id" | "name">, organization: OrganizationData): Design {
-  return template.kind === "builtin" ? builtinDesign(organization) : htmlDesign(template, organization);
+/** TryGone's certificate is drawn by code; every other design is HTML. */
+export function createDesign(
+  template: Markup & { builtinKey?: string | null },
+  organization: OrganizationData,
+): Design {
+  return template.builtinKey === "trygone-editorial" ? builtinDesign(organization) : htmlDesign(template, organization);
 }
 
 /** The PNG to issue: 300 dpi, or smaller if that would be too large to send. */

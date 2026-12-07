@@ -598,6 +598,7 @@ export type Database = {
           builtin_key: string | null
           created_at: string
           created_by: string | null
+          document_type: string
           html: string | null
           id: string
           kind: string
@@ -612,6 +613,7 @@ export type Database = {
           builtin_key?: string | null
           created_at?: string
           created_by?: string | null
+          document_type?: string
           html?: string | null
           id?: string
           kind?: string
@@ -626,6 +628,7 @@ export type Database = {
           builtin_key?: string | null
           created_at?: string
           created_by?: string | null
+          document_type?: string
           html?: string | null
           id?: string
           kind?: string
@@ -649,6 +652,7 @@ export type Database = {
         Row: {
           batch_id: string | null
           created_at: string
+          document_type: string
           drive_file_id: string | null
           drive_url: string | null
           enrollment_id: string | null
@@ -666,12 +670,13 @@ export type Database = {
           revoked_reason: string | null
           template_id: string | null
           title: string
-          user_id: string
+          user_id: string | null
           verification_code: string
         }
         Insert: {
           batch_id?: string | null
           created_at?: string
+          document_type?: string
           drive_file_id?: string | null
           drive_url?: string | null
           enrollment_id?: string | null
@@ -689,12 +694,13 @@ export type Database = {
           revoked_reason?: string | null
           template_id?: string | null
           title: string
-          user_id: string
+          user_id?: string | null
           verification_code: string
         }
         Update: {
           batch_id?: string | null
           created_at?: string
+          document_type?: string
           drive_file_id?: string | null
           drive_url?: string | null
           enrollment_id?: string | null
@@ -712,7 +718,7 @@ export type Database = {
           revoked_reason?: string | null
           template_id?: string | null
           title?: string
-          user_id?: string
+          user_id?: string | null
           verification_code?: string
         }
         Relationships: [

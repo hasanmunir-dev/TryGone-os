@@ -21,5 +21,5 @@ export default function AddTemplatePage({ params }: Props) {
 
 async function Editor({ params }: Pick<Props, "params">) {
   const { orgSlug } = await params;
-  return <TemplateEditorPage orgSlug={orgSlug} />;
+  return <TemplateEditorPage orgSlug={orgSlug} section="certificates" />;
 }

@@ -23,23 +23,29 @@ import {
 } from "../designs";
 import { pngToPdf, saveBlob } from "../download";
 import { certificateFileName, MAX_NAME } from "../fields";
+import { SECTIONS, type SectionKey } from "../sections";
 import { exportDimensions } from "../template-model";
 import { ImagePicker, TextField } from "./inputs";
 
 export type Recipient = {
+  /** For someone typed in by hand, a temporary key starting with "new:". */
   userId: string;
   name: string;
   email: string;
   roles: string;
-  memberNumber: number;
+  memberNumber: number | null;
+  /** Values from their HR record, used where "everyone" is left empty. */
+  prefill?: Record<string, string>;
 };
+
+const isTypedIn = (userId: string) => userId.startsWith("new:");
 
 type Values = Record<string, string>;
 /** One person's own values. An empty one means "same as everyone". */
 type Override = { recipientName?: string; values?: Values };
 type Progress =
   | { state: "working" }
-  | { state: "done"; code: string; png: Blob; url: string }
+  | { state: "done"; code: string; file: Blob; url: string }
   | { state: "failed"; error: string };
 
 const PREVIEW_ID = "TG-XXXX-XXXX-XXXX";
@@ -49,6 +55,8 @@ const PREVIEW_SCALE = 0.48;
 function forPerson(design: Design, shared: Values, override: Override | undefined, person: Recipient | undefined) {
   const values = { ...shared };
   for (const field of design.fields) {
+    const known = person?.prefill?.[field.key];
+    if (known && !values[field.key]?.trim()) values[field.key] = known;
     const own = override?.values?.[field.key];
     if (own?.trim()) values[field.key] = own;
   }
@@ -57,6 +65,7 @@ function forPerson(design: Design, shared: Values, override: Override | undefine
 }
 
 export function CertificateGenerator({
+  section,
   orgSlug,
   templates,
   template,
@@ -66,6 +75,7 @@ export function CertificateGenerator({
   initialSelected,
   driveReady,
 }: {
+  section: SectionKey;
   orgSlug: string;
   /** The organization's templates, to choose between. */
   templates: { id: string; name: string }[];
@@ -77,6 +87,11 @@ export function CertificateGenerator({
   driveReady: boolean;
 }) {
   const router = useRouter();
+  const { noun, plural } = SECTIONS[section];
+  const letters = section === "letters";
+  const [typedIn, setTypedIn] = useState<Recipient[]>([]);
+  const [newName, setNewName] = useState("");
+  const [overflowing, setOverflowing] = useState(false);
   const design = useMemo(() => createDesign(template, organization), [template, organization]);
   const [selected, setSelected] = useState(initialSelected);
   const [search, setSearch] = useState("");
@@ -90,7 +105,8 @@ export function CertificateGenerator({
   const [running, setRunning] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
 
-  const byId = new Map(people.map((p) => [p.userId, p]));
+  const everyone = [...typedIn, ...people];
+  const byId = new Map(everyone.map((p) => [p.userId, p]));
   const chosen = selected.map((id) => byId.get(id)).filter((p) => p !== undefined);
   const previewPerson = chosen.find((p) => p.userId === previewId) ?? chosen[0];
   const preview = forPerson(design, shared, previewPerson && overrides[previewPerson.userId], previewPerson);
@@ -126,8 +142,11 @@ export function CertificateGenerator({
       sheet.width = width;
       sheet.height = height;
       try {
-        await design.draw(sheet, { ...data, certificateId: PREVIEW_ID, images });
+        const input = { ...data, certificateId: PREVIEW_ID, images };
+        await design.draw(sheet, input);
+        const overflow = await design.overflows(input);
         if (!current) return;
+        setOverflowing(overflow);
         canvas.current?.getContext("2d")?.drawImage(sheet, 0, 0);
         setPreviewError("");
       } catch (e) {
@@ -159,9 +178,19 @@ export function CertificateGenerator({
   const locked = running || done > 0;
 
   const query = search.trim().toLowerCase();
-  const shown = people.filter(
-    (p) => !query || `${p.name} ${p.email} ${p.roles} ${p.memberNumber}`.toLowerCase().includes(query),
+  const shown = everyone.filter(
+    (p) => !query || `${p.name} ${p.email} ${p.roles} ${p.memberNumber ?? ""}`.toLowerCase().includes(query),
   );
+
+  function addTypedIn() {
+    const name = newName.trim();
+    if (name.length < 2) return;
+    const userId = `new:${crypto.randomUUID()}`;
+    setTypedIn((t) => [...t, { userId, name, email: "", roles: "Not a member", memberNumber: null }]);
+    setSelected((s) => [...s, userId]);
+    setPreviewId(userId);
+    setNewName("");
+  }
 
   function toggle(userId: string, on: boolean) {
     setSelected((s) => (on ? [...s, userId] : s.filter((id) => id !== userId)));
@@ -179,8 +208,9 @@ export function CertificateGenerator({
 
   function changeTemplate(id: string) {
     const params = new URLSearchParams({ template: id });
-    if (selected.length) params.set("people", selected.join(","));
-    router.replace(`/o/${orgSlug}/certificates/new?${params}`);
+    const members = selected.filter((s) => !isTypedIn(s));
+    if (members.length) params.set("people", members.join(","));
+    router.replace(`/o/${orgSlug}/${section}/new?${params}`);
   }
 
   async function issue(person: Recipient) {
@@ -194,27 +224,28 @@ export function CertificateGenerator({
 
     const created = await createCertificate(
       { orgSlug },
-      { userId: person.userId, templateId: template.id, recipientName, values },
+      { userId: isTypedIn(person.userId) ? null : person.userId, templateId: template.id, recipientName, values },
     );
-    if (!created.ok || !created.data) throw new Error(created.ok ? "No certificate ID." : created.error);
+    if (!created.ok || !created.data) throw new Error(created.ok ? "No ID was returned." : created.error);
     const { id, code } = created.data;
     try {
       const png = await exportPng(design, { ...input, certificateId: code });
-      const response = await fetch(`/api/certificates/upload?org=${encodeURIComponent(orgSlug)}&id=${id}`, {
-        method: "POST",
-        headers: { "Content-Type": "image/png" },
-        body: png,
-      });
+      // Letters are kept and handed out as PDFs.
+      const file = letters ? await pngToPdf(png) : png;
+      const response = await fetch(
+        `/api/certificates/upload?org=${encodeURIComponent(orgSlug)}&id=${id}&section=${section}`,
+        { method: "POST", headers: { "Content-Type": file.type }, body: file },
+      );
       const reply = (await response.json().catch(() => null)) as { ok: boolean; error?: string; url?: string } | null;
       if (!response.ok || !reply?.ok || !reply.url) {
         throw new Error(reply?.error ?? `The upload failed (HTTP ${response.status}).`);
       }
-      return { code, png, url: reply.url };
+      return { code, file, url: reply.url };
     } catch (e) {
       // Take the unfinished record away. If that is refused, it was published.
-      const removed = await discardCertificate({ orgSlug, id }).catch(() => null);
-      const message = e instanceof Error ? e.message : "Couldn't save the certificate.";
-      throw new Error(removed?.ok ? message : `${message} Check the certificates list before trying again.`);
+      const removed = await discardCertificate({ orgSlug, id, section }).catch(() => null);
+      const message = e instanceof Error ? e.message : `Couldn't save the ${noun}.`;
+      throw new Error(removed?.ok ? message : `${message} Check the ${plural} list before trying again.`);
     }
   }
 
@@ -229,14 +260,14 @@ export function CertificateGenerator({
         issued++;
         setProgress((p) => ({ ...p, [person.userId]: { state: "done", ...result } }));
       } catch (e) {
-        const error = e instanceof Error ? e.message : "Couldn't save the certificate.";
+        const error = e instanceof Error ? e.message : `Couldn't save the ${noun}.`;
         setProgress((p) => ({ ...p, [person.userId]: { state: "failed", error } }));
       }
     }
     setRunning(false);
     const failed = waiting.length - issued;
     if (failed) toast.error(`${failed} of ${waiting.length} couldn't be generated.`);
-    else toast.success(issued === 1 ? "Certificate generated." : `${issued} certificates generated.`);
+    else toast.success(issued === 1 ? "Generated." : `${issued} ${plural} generated.`);
     router.refresh();
   }
 
@@ -244,6 +275,7 @@ export function CertificateGenerator({
     setSelected([]);
     setOverrides({});
     setProgress({});
+    setTypedIn([]);
   }
 
   const mainFields = design.fields.filter((f) => f.group === "main");
@@ -271,6 +303,28 @@ export function CertificateGenerator({
                   options={templates.map((t) => ({ value: t.id, label: t.name }))}
                 />
               </Field>
+            ) : null}
+            {letters ? (
+              <form
+                className="flex flex-wrap gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  addTypedIn();
+                }}
+              >
+                <Input
+                  className="min-w-48 flex-1"
+                  value={newName}
+                  maxLength={MAX_NAME}
+                  disabled={locked}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="Name of someone who isn't a member"
+                  aria-label="Name of someone who isn't a member"
+                />
+                <Button type="submit" variant="outline" disabled={locked || newName.trim().length < 2}>
+                  Add
+                </Button>
+              </form>
             ) : null}
             <div className="flex flex-wrap gap-2">
               <Input
@@ -308,7 +362,7 @@ export function CertificateGenerator({
                       <span className="block truncate text-sm font-medium">{p.name}</span>
                       <span className="block truncate text-xs text-muted-foreground">{p.roles || p.email}</span>
                     </span>
-                    <Badge variant="outline">ID {p.memberNumber}</Badge>
+                    {p.memberNumber !== null ? <Badge variant="outline">ID {p.memberNumber}</Badge> : null}
                   </label>
                 </li>
               ))}
@@ -327,7 +381,15 @@ export function CertificateGenerator({
               <FieldSet fields={mainFields} values={shared} disabled={running} onChange={setValue} />
               {moreFields.length ? (
                 <details>
-                  <summary className="cursor-pointer text-sm font-medium">All other wording</summary>
+                  <summary className="cursor-pointer text-sm font-medium">
+                    {letters ? "Edit the letter's text" : "All other wording"}
+                  </summary>
+                  {letters ? (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Keep names in double braces, such as {"{{position}}"} or {"{{recipient_name}}"}: they are replaced
+                      with each person&apos;s value. Empty a box to leave that text out.
+                    </p>
+                  ) : null}
                   <div className="mt-3">
                     <FieldSet fields={moreFields} values={shared} disabled={running} onChange={setValue} />
                   </div>
@@ -342,8 +404,10 @@ export function CertificateGenerator({
             <CardHeader>
               <CardTitle className="font-serif text-xl font-normal">3. Signatures and images</CardTitle>
               <CardDescription>
-                Pictures are drawn onto the certificates and not stored separately.
-                {template.kind === "builtin" ? " Without a signature image, the signatory's name is written instead." : ""}
+                Pictures are drawn onto the {plural} and not stored separately.
+                {template.builtinKey === "trygone-editorial"
+                  ? " Without a signature image, the signatory's name is written instead."
+                  : ""}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -418,11 +482,16 @@ export function CertificateGenerator({
               width={previewSize.width}
               height={previewSize.height}
               role="img"
-              aria-label={`Preview of the certificate for ${preview.recipientName}`}
+              aria-label={`Preview of the ${noun} for ${preview.recipientName}`}
               className="mx-auto h-auto max-h-[75svh] w-auto max-w-full rounded-md border bg-card"
             />
             {previewError ? <p className="text-sm text-destructive">{previewError}</p> : null}
-            <p className="text-xs text-muted-foreground">The certificate ID is assigned when you generate.</p>
+            {overflowing ? (
+              <p className="text-sm text-destructive" role="alert">
+                The text doesn&apos;t fit on the page, so the bottom would be cut off. Shorten it before generating.
+              </p>
+            ) : null}
+            <p className="text-xs text-muted-foreground">The {noun} ID is assigned when you generate.</p>
 
             {!driveReady ? (
               <p className="text-sm text-destructive">
@@ -453,22 +522,24 @@ export function CertificateGenerator({
                   : done && waiting.length
                     ? `Try ${waiting.length} again`
                     : waiting.length > 1
-                      ? `Generate ${waiting.length} certificates`
-                      : "Generate certificate"}
+                      ? `Generate ${waiting.length} ${plural}`
+                      : `Generate ${noun}`}
               </Button>
               {done && !running ? (
                 <>
                   <Button type="button" variant="outline" onClick={startAgain}>
                     Start another batch
                   </Button>
-                  <Link href={`/o/${orgSlug}/certificates`} className={buttonVariants({ variant: "ghost" })}>
-                    All certificates
+                  <Link href={`/o/${orgSlug}/${section}`} className={buttonVariants({ variant: "ghost" })}>
+                    All {plural}
                   </Link>
                 </>
               ) : null}
             </div>
             <p className="text-xs text-muted-foreground">
-              Each one is saved to Google Drive, where anyone with its link can open it, and its holder is told.
+              {letters
+                ? "Each one is saved privately to Google Drive. Members are told in the app; send it yourself to anyone else."
+                : "Each one is saved to Google Drive, where anyone with its link can open it, and its holder is told."}
             </p>
           </CardContent>
         </Card>
@@ -490,6 +561,7 @@ export function CertificateGenerator({
                       </div>
                       {state.state === "done" ? (
                         <IssuedLinks
+                          letters={letters}
                           person={p}
                           state={state}
                           name={forPerson(design, shared, overrides[p.userId], p).recipientName}
@@ -508,18 +580,28 @@ export function CertificateGenerator({
 }
 
 function IssuedLinks({
+  letters,
   person,
   state,
   name,
 }: {
+  letters: boolean;
   person: Recipient;
   state: Extract<Progress, { state: "done" }>;
   name: string;
 }) {
   const fileName = certificateFileName(name, person.memberNumber, state.code);
+  // A letter's Drive file is private, so there is no link to pass on.
+  if (letters) {
+    return (
+      <Button type="button" variant="outline" size="xs" onClick={() => saveBlob(state.file, `${fileName}.pdf`)}>
+        PDF
+      </Button>
+    );
+  }
   return (
     <div className="flex gap-1.5">
-      <Button type="button" variant="outline" size="xs" onClick={() => saveBlob(state.png, `${fileName}.png`)}>
+      <Button type="button" variant="outline" size="xs" onClick={() => saveBlob(state.file, `${fileName}.png`)}>
         PNG
       </Button>
       <Button
@@ -527,7 +609,7 @@ function IssuedLinks({
         variant="outline"
         size="xs"
         onClick={() =>
-          pngToPdf(state.png)
+          pngToPdf(state.file)
             .then((pdf) => saveBlob(pdf, `${fileName}.pdf`))
             .catch(() => toast.error("Couldn't create the PDF."))
         }
@@ -591,7 +673,7 @@ function PersonValues({
       key={f.key}
       field={f}
       value={override?.values?.[f.key] ?? ""}
-      placeholder={shared[f.key]}
+      placeholder={shared[f.key]?.trim() ? shared[f.key] : person.prefill?.[f.key]}
       disabled={disabled}
       onChange={(v) => onValue(f.key, v)}
     />
@@ -601,7 +683,8 @@ function PersonValues({
     <li className="space-y-3 rounded-lg border p-3" onFocus={onFocus}>
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-medium">
-          {person.name} <span className="text-muted-foreground">· ID {person.memberNumber}</span>
+          {person.name}
+          {person.memberNumber !== null ? <span className="text-muted-foreground"> · ID {person.memberNumber}</span> : null}
         </p>
         {rest.length ? (
           <Button type="button" variant="ghost" size="xs" aria-expanded={more} onClick={() => setMore((m) => !m)}>
@@ -611,7 +694,7 @@ function PersonValues({
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <TextField
-          field={{ label: "Name on certificate", max: MAX_NAME }}
+          field={{ label: "Name as written", max: MAX_NAME }}
           value={override?.recipientName ?? person.name}
           disabled={disabled}
           onChange={onName}

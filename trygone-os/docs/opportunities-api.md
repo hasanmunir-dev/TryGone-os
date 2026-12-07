@@ -99,7 +99,7 @@ Certificates are verified on the organization's own website, not on a page of th
 
 ```bash
 curl "$BASE/api/v1/certificates/TG-1A2B-3C4D-5E6F" -H "Authorization: Bearer $KEY"
-# { "data": { "code", "recipient_name", "title", "program", "issued_by", "completion_date",
+# { "data": { "code", "type": "certificate" | "offer_letter" | "experience_letter", "recipient_name", "title", "program", "issued_by", "completion_date",
 #             "issued_at", "status": "valid" | "revoked" | "expired", "has_file",
 #             "png_url", "download_url", "drive_url", "file_url" } }
 ```
@@ -117,7 +117,7 @@ Show the certificate by loading `png_url` from Google Drive:
 | `drive_url` | the Google Drive page for it |
 | `file_url` | the same PNG served through this API instead (needs the key, as `?key=` in an `<img>`) |
 
-All four are `null` unless the certificate is valid. The Drive files are shared as "anyone with the link", so a link already handed out keeps working after a revocation until the file is deleted in Drive.
+All four are `null` unless the certificate is valid, and always `null` for offer and experience letters: the API confirms a letter but never hands it out. For a letter, `program` is the position. The Drive files are shared as "anyone with the link", so a link already handed out keeps working after a revocation until the file is deleted in Drive.
 
 - A key finds only certificates its own organization issued. Another organization's certificate, an unknown ID and a malformed ID all answer 404 "No certificate has that ID".
 - Revoked and expired certificates are reported with their status and give no image.

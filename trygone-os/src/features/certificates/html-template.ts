@@ -10,7 +10,6 @@ import {
   MAX_TEMPLATE_BYTES,
   PLACEHOLDER,
   placeholders,
-  REQUIRED_PLACEHOLDERS,
 } from "./template-model";
 
 const FONT_CSS_HOST = "fonts.googleapis.com";
@@ -97,8 +96,9 @@ export function analyzeTemplate(html: string): TemplateAnalysis {
     warnings.push("Scripts don't run, including the Tailwind CDN. Styles must be written in the file.");
   }
 
-  for (const key of REQUIRED_PLACEHOLDERS) {
-    if (!text.has(key)) problems.push(`Add {{${key}}} where it should appear.`);
+  if (!text.has("recipient_name")) problems.push("Add {{recipient_name}} where it should appear.");
+  if (!text.has("certificate_id") && !text.has("document_id")) {
+    problems.push("Add {{certificate_id}} (or {{document_id}}) where it should appear.");
   }
   const keys = [...new Set([...text, ...images])].filter((k) => k !== "organization_logo" || html.includes(k));
   return {
@@ -190,21 +190,55 @@ async function fill(html: string, content: TemplateContent, width: number, heigh
   }
   comments.forEach((c) => c.parentNode?.removeChild(c));
 
-  const valueOf = (key: string) => (content.values[key] ?? "").replace(INVALID_XML, "");
+  // Optional parts: data-if keeps them only when the value is filled in,
+  // data-unless only when it is empty.
+  const filled = (key: string | null) => {
+    const name = (key ?? "").trim().toLowerCase();
+    return Boolean(content.images[name] || content.values[name]?.trim());
+  };
+  document.querySelectorAll("[data-if]").forEach((e) => filled(e.getAttribute("data-if")) || e.remove());
+  document.querySelectorAll("[data-unless]").forEach((e) => filled(e.getAttribute("data-unless")) && e.remove());
+
+  const plain = (key: string) => (content.values[key] ?? "").replace(INVALID_XML, "");
+  // Editable wording may itself use values: "the position of {{position}}".
+  // One level only, and a person's name is never read as wording.
+  const valueOf = (key: string) =>
+    key === "recipient_name" ? plain(key) : plain(key).replace(PLACEHOLDER, (_, name: string) => plain(name.toLowerCase()));
+
+  // Inside data-emphasis, the values used by the wording are set in bold.
+  const emphasize = (node: Text, text: string) => {
+    const parts: (Node | string)[] = [];
+    // split() with a capture group alternates plain text and variable names.
+    const split = (value: string) => value.split(new RegExp(PLACEHOLDER.source));
+    split(text).forEach((piece, i) => {
+      if (i % 2 === 0) return parts.push(piece);
+      split(plain(piece.toLowerCase())).forEach((inner, j) => {
+        if (j % 2 === 0) return parts.push(inner);
+        const strong = document.createElement("strong");
+        strong.textContent = plain(inner.toLowerCase());
+        parts.push(strong);
+      });
+    });
+    node.replaceWith(...parts);
+  };
+
   for (const node of nodes) {
     const original = (node.nodeValue ?? "").replace(INVALID_XML, "");
     if (node.parentElement?.localName === "style") {
       node.nodeValue = original.replace(IMPORT, "");
       continue;
     }
+    const parent = node.parentElement;
     let multiline = false;
     // Set as text, so a value can never add markup.
-    node.nodeValue = original.replace(PLACEHOLDER, (_, name: string) => {
+    const filledIn = original.replace(PLACEHOLDER, (_, name: string) => {
       const value = valueOf(name.toLowerCase());
       multiline ||= value.includes("\n");
       return value;
     });
-    if (multiline) node.parentElement?.style.setProperty("white-space", "pre-line");
+    if (parent?.closest("[data-emphasis]")) emphasize(node, original);
+    else node.nodeValue = filledIn;
+    if (multiline) parent?.style.setProperty("white-space", "pre-line");
   }
 
   for (const element of document.querySelectorAll("*")) {
@@ -249,6 +283,29 @@ async function fill(html: string, content: TemplateContent, width: number, heigh
   document.head.append(last);
 
   return new XMLSerializer().serializeToString(document.documentElement);
+}
+
+/** Does the filled template run past the bottom of its page, and so get cut off? */
+export async function overflowsPage(html: string, content: TemplateContent, page: { width: number; height: number }) {
+  const body = await fill(html, content, page.width, page.height);
+  const frame = document.createElement("iframe");
+  // No scripts: only the layout is measured.
+  frame.setAttribute("sandbox", "allow-same-origin");
+  frame.setAttribute("aria-hidden", "true");
+  frame.tabIndex = -1;
+  frame.style.cssText = `position:fixed;left:-10000px;top:0;border:0;visibility:hidden;width:${page.width}px;height:${page.height}px`;
+  const loaded = new Promise((resolve) => frame.addEventListener("load", resolve, { once: true }));
+  frame.srcdoc = `<!doctype html>${body}`;
+  document.body.append(frame);
+  try {
+    await loaded;
+    const inner = frame.contentDocument;
+    if (!inner) return false;
+    await inner.fonts.ready;
+    return Math.max(inner.body.scrollHeight, inner.documentElement.scrollHeight) > page.height + 2;
+  } finally {
+    frame.remove();
+  }
 }
 
 /** Draw the filled template onto the whole canvas. */

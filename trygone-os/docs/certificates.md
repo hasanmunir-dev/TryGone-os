@@ -92,6 +92,45 @@ Issuing and revoking need the `certificates.issue` permission. Owners, Administr
 - The PDF is made from the PNG when downloaded. Only the PNG is stored.
 - Signature images are drawn onto the certificate and not stored separately.
 
+## Offer letters and experience letters
+
+Under **Letters**. They work like certificates (templates, ID, Drive, revoke, verification) with these differences.
+
+### Setting up
+
+Run `supabase/migrations/20261207000100_letters.sql` in the Supabase SQL editor, then `pnpm check:schema`. **Do this before deploying the code**: the Certificates and Letters pages read the new columns. It gives TryGone's two letter designs to the organization whose address is `trygone`.
+
+Letters are saved with the Apps Script action `upload_private`. If your deployed script predates it, paste the current `Code.gs` and deploy a new version.
+
+### Who can do what
+
+| | Needs |
+|---|---|
+| Generate and revoke, see all letters | `hr.manage` (Owners and HR managers; grant it to other roles under **Settings → Roles**) |
+| Add or change letter templates | `hr.manage` or `org.manage` |
+| See a letter | The person named, and `hr.manage`. Colleagues never do |
+
+### What differs from certificates
+
+- A letter can be for a member, someone who has left, or a name typed in (a candidate). Typed-in people get no notification: download the PDF and send it yourself.
+- `{{position}}`, `{{department}}`, `{{start_date}}` and `{{end_date}}` start from the member's HR record when the shared box is empty.
+- The file is a PDF, saved in Drive **without** a sharing link, in `Applications / Letters - <organization>`.
+- Members get an in-app notification, no email.
+- The website API confirms a letter (`type`, name, position, status) but never returns the file or its other values.
+- One page. The preview warns when text runs off it.
+
+### Editing the text
+
+In TryGone's letters every sentence, heading and label is a variable. While generating, **Edit the letter's text** changes it for everyone, and **More values** under a person changes it for them alone. An emptied paragraph is left out. The template itself isn't changed.
+
+Wording may use other values (`{{position}}`, `{{recipient_name}}`, …), one level deep. This works in uploaded templates too: write `{{introduction}}` in the HTML and put the sentences in its default value on upload. `data-emphasis` on an element sets those values in bold.
+
+### Templates
+
+TryGone has two built-in designs (`src/features/certificates/trygone-letters.ts`). Other organizations upload their own HTML under **Letters → Templates**, following the rules above, with A4 portrait as the usual size. Start from `public/offer-letter-template-sample.html` or `public/experience-letter-template-sample.html`.
+
+`{{document_id}}` is the same value as `{{certificate_id}}`. In any template, `data-if="name"` keeps an element only when that value is filled in, and `data-unless="name"` only when it is empty.
+
 ## Member IDs
 
 Every member who isn't a client gets a plain number, counted per organization from 101 in the order they joined. It never changes with their role and is never reused. It replaces the old hand-typed "Employee code".

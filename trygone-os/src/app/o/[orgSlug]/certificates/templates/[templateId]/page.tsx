@@ -24,5 +24,5 @@ export default function ChangeTemplatePage({ params }: Props) {
 async function Editor({ params }: Pick<Props, "params">) {
   const { orgSlug, templateId } = await params;
   if (!z.uuid().safeParse(templateId).success) notFound();
-  return <TemplateEditorPage orgSlug={orgSlug} templateId={templateId} />;
+  return <TemplateEditorPage orgSlug={orgSlug} section="certificates" templateId={templateId} />;
 }

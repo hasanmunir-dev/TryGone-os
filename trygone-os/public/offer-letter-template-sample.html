@@ -1,0 +1,67 @@
+<!doctype html>
+<!--
+  Sample offer letter template (A4 portrait: 794 x 1123 px).
+
+  Upload it under Letters > Templates, or use it as a starting point.
+
+  Rules
+  - The page itself is the letter: one page, designed at the chosen size.
+  - {{recipient_name}} and {{document_id}} are required.
+  - {{member_id}} and {{organization_logo}} are filled in automatically.
+  - {{position}}, {{department}}, {{start_date}} and {{end_date}} start from the
+    member's HR record. Any other {{name}} is a field you fill in when generating.
+  - data-if="name" keeps an element only when that value is filled in,
+    data-unless="name" only when it is empty.
+  - Put a picture variable in an image address: <img src="{{signature}}">.
+  - Any wording can be a variable too: write {{introduction}}, and give it a
+    default when uploading. A default may use other values, such as
+    "We are pleased to offer you {{position}}." Add data-emphasis to the element
+    to set those values in bold.
+  - Write the styles in this file. Scripts don't run.
+  - Embed your own pictures (data: URLs). Google Fonts links work.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Offer letter template</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600&family=Inter:wght@400;600&display=swap" />
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { width: 794px; height: 1123px; background: #fff; color: #1f2933; font: 13px/1.65 Inter, sans-serif; }
+      .sheet { display: flex; flex-direction: column; width: 794px; height: 1123px; padding: 64px 72px; }
+      header { display: flex; justify-content: space-between; align-items: center; gap: 24px;
+               padding-bottom: 16px; border-bottom: 3px solid #1f4e79; }
+      .logo { height: 48px; max-width: 240px; object-fit: contain; }
+      .organization { text-align: right; font-weight: 600; color: #1f4e79; }
+      .meta { display: flex; justify-content: space-between; margin-top: 20px; font-size: 12px; color: #52606d; }
+      h1 { margin-top: 36px; font-family: Lora, serif; font-size: 28px; color: #1f4e79; }
+      p { margin-top: 16px; }
+      .signing { margin-top: auto; width: 260px; }
+      .signature { display: block; height: 56px; max-width: 220px; object-fit: contain; }
+      .line { margin-top: 6px; padding-top: 8px; border-top: 1px solid #1f2933; }
+      .line strong { display: block; }
+      footer { margin-top: 28px; font-size: 11px; color: #52606d; }
+    </style>
+  </head>
+  <body>
+    <div class="sheet">
+      <header>
+        <img class="logo" data-if="organization_logo" src="{{organization_logo}}" alt="" />
+        <p class="organization" style="margin-top: 0">{{organization_name}}<br />{{organization_website}}</p>
+      </header>
+      <div class="meta"><span>{{date}}</span><span>Reference: {{document_id}}</span></div>
+      <h1>Offer of Employment</h1>
+      <p>Dear {{recipient_name}},</p>
+      <p>We are pleased to offer you the position of <strong>{{position}}</strong> at {{organization_name}},
+         starting on <strong>{{start_date}}</strong>.</p>
+      <p data-if="compensation">Your salary will be <strong>{{compensation}}</strong>.</p>
+      <p data-if="additional_terms">{{additional_terms}}</p>
+      <p>Please confirm your acceptance by signing and returning a copy of this letter.</p>
+      <div class="signing">
+        <img class="signature" src="{{signature}}" alt="" />
+        <div class="line"><strong>{{signatory_name}}</strong>{{signatory_title}}</div>
+      </div>
+      <footer>{{organization_name}} &#183; Reference {{document_id}}</footer>
+    </div>
+  </body>
+</html>

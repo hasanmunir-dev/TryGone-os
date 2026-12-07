@@ -1,19 +1,23 @@
 "use server";
 
 import { z } from "zod";
-import { requirePermission } from "@/lib/auth/dal";
+import { PermissionError, getInternalOrganization, requirePermission } from "@/lib/auth/dal";
 import { ActionError, dbError, runAction } from "@/lib/action";
 import type { ActionResult } from "@/lib/action-result";
 import type { FormValues } from "@/lib/form-values";
+import { can } from "@/lib/permissions/keys";
 import { createClient } from "@/lib/supabase/server";
 import { driveConfigured } from "./drive";
 import { FIELDS, MAX_NAME, type FieldKey } from "./fields";
+import { DOCUMENT_TYPES, documentTypeOr, SECTIONS, sectionOf, type SectionKey } from "./sections";
 import { MAX_LENGTH, parseVariables, type TemplateVariable } from "./template-model";
+import { BUILTIN_LETTERS } from "./trygone-letters";
 
-// Issuing needs certificates.issue. The database checks it again, fixes the
-// certificate ID and refuses later edits.
+// Issuing needs certificates.issue, or hr.manage for letters. The database
+// checks it again, fixes the ID and refuses later edits.
 
 const uuid = z.uuid();
+const section = z.enum(["certificates", "letters"]);
 
 const wording = z.object(
   Object.fromEntries(
@@ -38,46 +42,52 @@ function templateValues(variables: TemplateVariable[]) {
 }
 
 const draft = z.object({
-  userId: uuid,
+  userId: uuid.nullable(),
   templateId: uuid,
   recipientName: z.string().trim().min(2, "Enter the recipient's name.").max(MAX_NAME),
   values: z.record(z.string(), z.string()),
 });
 
 /**
- * Record a certificate and get its ID. It stays unpublished until the image is
+ * Record a certificate or letter and get its ID. It stays unpublished until the image is
  * uploaded (api/certificates/upload).
  */
 export async function createCertificate(
   ctx: { orgSlug: string },
-  input: { userId: string; templateId: string; recipientName: string; values: Record<string, string> },
+  input: { userId: string | null; templateId: string; recipientName: string; values: Record<string, string> },
 ): Promise<ActionResult<{ id: string; code: string }>> {
   return runAction(async () => {
     const data = draft.parse(input);
-    const org = await requirePermission(ctx.orgSlug, "certificates.issue");
-    if (!driveConfigured()) throw new ActionError("Google Drive isn't set up yet, so certificates can't be saved.");
+    const org = await getInternalOrganization(ctx.orgSlug);
+    if (!driveConfigured()) throw new ActionError("Google Drive isn't set up yet, so nothing can be saved.");
     const supabase = await createClient();
     // Limited to this organization: nobody else's design can be used.
     const { data: template, error: templateError } = await supabase
       .from("certificate_templates")
-      .select("id, name, kind, variables")
+      .select("id, name, kind, document_type, builtin_key, variables")
       .eq("id", data.templateId)
       .eq("organization_id", org.id)
       .is("archived_at", null)
       .maybeSingle();
     if (templateError) throw dbError(templateError);
     if (!template) throw new ActionError("That template is no longer available.");
+    const type = documentTypeOr(template.document_type);
+    if (!can(org, sectionOf(type).issue)) throw new PermissionError(sectionOf(type).issue);
+    if (type === "certificate" && !data.userId) throw new ActionError("Certificates are for members of the organization.");
 
     let title: string;
     let metadata: Record<string, string>;
-    if (template.kind === "builtin") {
+    if (template.builtin_key === "trygone-editorial") {
       metadata = wording.parse(data.values);
       title = metadata.heading;
     } else {
-      const values = templateValues(parseVariables(template.variables)).parse(data.values) as Record<string, string>;
-      title = template.name;
+      const letter = BUILTIN_LETTERS[template.builtin_key ?? ""];
+      const variables = letter?.variables ?? parseVariables(template.variables);
+      const values = templateValues(variables).parse(data.values) as Record<string, string>;
+      title = letter ? DOCUMENT_TYPES[type] : template.name;
       // The names verification and the lists look for.
-      metadata = { ...values, programName: values.program_name ?? "", date: values.date ?? "" };
+      const program = (type === "certificate" ? values.program_name : values.position) ?? "";
+      metadata = { ...values, programName: program, date: values.date ?? "" };
     }
 
     const { data: row, error } = await supabase
@@ -99,10 +109,10 @@ export async function createCertificate(
   });
 }
 
-/** Remove a certificate whose image never reached Drive. */
-export async function discardCertificate(ctx: { orgSlug: string; id: string }): Promise<ActionResult> {
+/** Remove a certificate or letter whose file never reached Drive. */
+export async function discardCertificate(ctx: { orgSlug: string; id: string; section: SectionKey }): Promise<ActionResult> {
   return runAction(async () => {
-    const org = await requirePermission(ctx.orgSlug, "certificates.issue");
+    const org = await requirePermission(ctx.orgSlug, SECTIONS[section.parse(ctx.section)].issue);
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("certificates")
@@ -112,15 +122,17 @@ export async function discardCertificate(ctx: { orgSlug: string; id: string }): 
       .is("drive_file_id", null)
       .select("id");
     if (error) throw dbError(error);
-    if (!data.length) throw new ActionError("That certificate was already published or removed.");
+    if (!data.length) throw new ActionError("It was already published or removed.");
     return { ok: true, message: "Removed." };
   });
 }
 
-/** Take a template out of use. Certificates already issued from it stay valid. */
-export async function removeTemplate(ctx: { orgSlug: string; id: string }): Promise<ActionResult> {
+/** Take a template out of use. What was already issued from it stays valid. */
+export async function removeTemplate(ctx: { orgSlug: string; id: string; section: SectionKey }): Promise<ActionResult> {
   return runAction(async () => {
-    const org = await requirePermission(ctx.orgSlug, "org.manage");
+    const org = await getInternalOrganization(ctx.orgSlug);
+    const { manageTemplates } = SECTIONS[section.parse(ctx.section)];
+    if (!manageTemplates.some((p) => can(org, p))) throw new PermissionError(manageTemplates[0]);
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("certificate_templates")
@@ -136,12 +148,12 @@ export async function removeTemplate(ctx: { orgSlug: string; id: string }): Prom
 }
 
 export async function revokeCertificate(
-  ctx: { orgSlug: string; id: string },
+  ctx: { orgSlug: string; id: string; section: SectionKey },
   values: FormValues,
 ): Promise<ActionResult> {
   return runAction(async () => {
     const { reason } = z.object({ reason: z.string().trim().min(3, "Say why it is revoked.").max(300) }).parse(values);
-    const org = await requirePermission(ctx.orgSlug, "certificates.issue");
+    const org = await requirePermission(ctx.orgSlug, SECTIONS[section.parse(ctx.section)].issue);
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("certificates")
@@ -151,7 +163,7 @@ export async function revokeCertificate(
       .is("revoked_at", null)
       .select("id");
     if (error) throw dbError(error);
-    if (!data.length) throw new ActionError("That certificate was already revoked.");
-    return { ok: true, message: "Certificate revoked." };
+    if (!data.length) throw new ActionError("It was already revoked.");
+    return { ok: true, message: "Revoked." };
   });
 }

@@ -12,12 +12,15 @@ import { Dropdown } from "@/components/forms/dropdown";
 import { createClient } from "@/lib/supabase/client";
 import { createDesign, toImageAsset, type ImageAsset, type OrganizationData, type TemplateData } from "../designs";
 import { analyzeTemplate, configurableKeys } from "../html-template";
+import { DOCUMENT_TYPES, SECTIONS, type DocumentType, type SectionKey } from "../sections";
 import {
   exportDimensions,
   isPageSize,
+  isAutomatic,
   MAX_LENGTH,
   MAX_TEMPLATE_BYTES,
   PAGE_SIZES,
+  placeholders,
   suggestVariable,
   variableList,
   type PageSize,
@@ -46,17 +49,25 @@ function placeholderImage(label: string): ImageAsset {
   return { source: canvas, width: 400, height: 140, dataUrl: canvas.toDataURL("image/png") };
 }
 
+const SAMPLES: Record<DocumentType, string> = {
+  certificate: "/certificate-template-sample.html",
+  offer_letter: "/offer-letter-template-sample.html",
+  experience_letter: "/experience-letter-template-sample.html",
+};
+
 /**
  * Upload an HTML template once, say what each {{variable}} is, and save it for
- * every later certificate. Saved directly under row policies (org.manage).
+ * every later certificate or letter. Saved directly under row policies.
  */
 export function TemplateEditor({
+  section,
   orgSlug,
   organizationId,
   organization,
   orgLogo,
   template,
 }: {
+  section: SectionKey;
   orgSlug: string;
   organizationId: string;
   organization: OrganizationData;
@@ -65,7 +76,11 @@ export function TemplateEditor({
   template?: TemplateData;
 }) {
   const router = useRouter();
-  const ids = { name: useId(), file: useId(), size: useId() };
+  const ids = { name: useId(), file: useId(), size: useId(), type: useId() };
+  const { types, noun } = SECTIONS[section];
+  const list = `/o/${orgSlug}/${section}/templates`;
+  const [documentType, setDocumentType] = useState<DocumentType>(template?.documentType ?? types[0]);
+  const [overflowing, setOverflowing] = useState(false);
   // The template is read with the browser's HTML parser.
   const inBrowser = useSyncExternalStore(
     subscribe,
@@ -73,7 +88,9 @@ export function TemplateEditor({
     () => false,
   );
   const [name, setName] = useState(template?.name ?? "");
-  const [pageSize, setPageSize] = useState<PageSize>(template?.pageSize ?? "a4-landscape");
+  const [pageSize, setPageSize] = useState<PageSize>(
+    template?.pageSize ?? (section === "letters" ? "a4-portrait" : "a4-landscape"),
+  );
   const [html, setHtml] = useState(template?.html ?? "");
   const [edits, setEdits] = useState<Record<string, TemplateVariable>>(() =>
     Object.fromEntries((template?.variables ?? []).map((v) => [v.key, v])),
@@ -84,15 +101,24 @@ export function TemplateEditor({
   const canvas = useRef<HTMLCanvasElement>(null);
 
   const analysis = useMemo(() => (inBrowser && html ? analyzeTemplate(html) : null), [inBrowser, html]);
-  const variables = useMemo(
-    () =>
-      (analysis ? configurableKeys(analysis) : []).map(({ key, isImage }): TemplateVariable => {
-        const variable = edits[key] ?? suggestVariable(key, isImage);
-        if (isImage) return { ...variable, type: "image", default: "" };
-        return variable.type === "image" ? { ...variable, type: "text" } : variable;
-      }),
-    [analysis, edits],
-  );
+  const variables = useMemo(() => {
+    const found = analysis ? configurableKeys(analysis) : [];
+    const keys = new Set(found.map((f) => f.key));
+    // A default text may use values the HTML doesn't: ask for those too.
+    for (const { key, isImage } of [...found]) {
+      if (isImage) continue;
+      for (const used of placeholders(edits[key]?.default ?? "")) {
+        if (keys.has(used) || isAutomatic(used)) continue;
+        keys.add(used);
+        found.push({ key: used, isImage: false });
+      }
+    }
+    return found.map(({ key, isImage }): TemplateVariable => {
+      const variable = edits[key] ?? suggestVariable(key, isImage);
+      if (isImage) return { ...variable, type: "image", default: "" };
+      return variable.type === "image" ? { ...variable, type: "text" } : variable;
+    });
+  }, [analysis, edits]);
   const previewSize = exportDimensions(pageSize, PREVIEW_SCALE);
   const problems = analysis?.problems ?? [];
 
@@ -113,7 +139,7 @@ export function TemplateEditor({
     if (!inBrowser || !html) return;
     let current = true;
     const timer = setTimeout(async () => {
-      const design = createDesign({ kind: "html", pageSize, html, variables }, organization);
+      const design = createDesign({ pageSize, html, variables }, organization);
       const values = Object.fromEntries(
         design.fields.map((f) => [f.key, design.defaults[f.key] || `[${f.label}]`]),
       );
@@ -125,14 +151,17 @@ export function TemplateEditor({
       sheet.width = width;
       sheet.height = height;
       try {
-        await design.draw(sheet, {
+        const input = {
           values,
           images,
           recipientName: "Sample Recipient",
           certificateId: "TG-XXXX-XXXX-XXXX",
           memberNumber: 101,
-        });
+        };
+        await design.draw(sheet, input);
+        const overflow = await design.overflows(input);
         if (!current) return;
+        setOverflowing(overflow);
         canvas.current?.getContext("2d")?.drawImage(sheet, 0, 0);
         setPreviewError("");
       } catch (e) {
@@ -172,18 +201,18 @@ export function TemplateEditor({
         ? await supabase.from("certificate_templates").update(row).eq("id", template.id).select("id")
         : await supabase
             .from("certificate_templates")
-            .insert({ ...row, organization_id: organizationId })
+            .insert({ ...row, organization_id: organizationId, document_type: documentType })
             .select("id");
       if (error || !data?.length) {
         toast.error(
           error?.code === "23505"
             ? "A template with that name already exists."
-            : "Couldn't save the template. Check that you manage this organization.",
+            : "Couldn't save the template. Check that you're allowed to manage templates.",
         );
         return;
       }
       toast.success("Template saved.");
-      router.push(`/o/${orgSlug}/certificates/templates`);
+      router.push(list);
       router.refresh();
     });
   }
@@ -195,9 +224,10 @@ export function TemplateEditor({
           <CardHeader>
             <CardTitle className="font-serif text-xl font-normal">1. Template file</CardTitle>
             <CardDescription>
-              One HTML file whose page is the certificate. Write {"{{recipient_name}}"} and {"{{certificate_id}}"} where
-              they belong, and any other {"{{variables}}"} you need.{" "}
-              <a href="/certificate-template-sample.html" download className="link-underline font-medium">
+              One HTML file whose page is the {noun}. Write {"{{recipient_name}}"} and{" "}
+              {section === "letters" ? "{{document_id}}" : "{{certificate_id}}"} where they belong, and any other{" "}
+              {"{{variables}}"} you need.{" "}
+              <a href={SAMPLES[documentType]} download className="link-underline font-medium">
                 Download a sample
               </a>
               .
@@ -217,11 +247,25 @@ export function TemplateEditor({
                 }}
               />
             </Field>
+            {types.length > 1 ? (
+              <Field>
+                <FieldLabel htmlFor={ids.type}>Kind of {noun}</FieldLabel>
+                <Dropdown
+                  id={ids.type}
+                  className="w-full"
+                  value={documentType}
+                  // What a template makes can't change once it is saved.
+                  disabled={saving || Boolean(template)}
+                  onChange={(v) => setDocumentType(v as DocumentType)}
+                  options={types.map((t) => ({ value: t, label: DOCUMENT_TYPES[t] }))}
+                />
+              </Field>
+            ) : null}
             <div className="grid gap-3 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor={ids.name}>Template name</FieldLabel>
                 <Input id={ids.name} value={name} maxLength={60} disabled={saving} onChange={(e) => setName(e.target.value)} />
-                <FieldDescription>Shown as the certificate&apos;s title, including on verification.</FieldDescription>
+                <FieldDescription>Shown as the {noun}&apos;s title, including on verification.</FieldDescription>
               </Field>
               <Field>
                 <FieldLabel htmlFor={ids.size}>Page size</FieldLabel>
@@ -261,9 +305,13 @@ export function TemplateEditor({
             <CardHeader>
               <CardTitle className="font-serif text-xl font-normal">2. Variables and values</CardTitle>
               <CardDescription>
-                The name, certificate ID, member ID and organization logo are filled in automatically. Describe the rest.
-                An empty default for {"{{date}}"}, {"{{organization_name}}"} or {"{{organization_website}}"} uses today,
-                your name and your website.
+                The name, ID, member ID and organization logo are filled in automatically. Describe the rest. An empty
+                default for {"{{date}}"}, {"{{organization_name}}"} or {"{{organization_website}}"} uses today, your name
+                and your website. A default can be whole sentences and use other values, such as{" "}
+                {"\"We are pleased to offer you {{position}}.\""}
+                {section === "letters"
+                  ? " {{position}}, {{department}}, {{start_date}} and {{end_date}} are filled from each member's HR record."
+                  : ""}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -349,6 +397,11 @@ export function TemplateEditor({
               <p className="text-sm text-muted-foreground">Choose a file to see it here.</p>
             )}
             {previewError ? <p className="text-sm text-destructive">{previewError}</p> : null}
+            {overflowing ? (
+              <p className="text-sm text-destructive" role="alert">
+                The sample text runs past the bottom of the page, which would be cut off.
+              </p>
+            ) : null}
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
@@ -357,7 +410,7 @@ export function TemplateEditor({
               >
                 {saving ? "Saving…" : "Save template"}
               </Button>
-              <Link href={`/o/${orgSlug}/certificates/templates`} className={buttonVariants({ variant: "ghost" })}>
+              <Link href={list} className={buttonVariants({ variant: "ghost" })}>
                 Cancel
               </Link>
             </div>
