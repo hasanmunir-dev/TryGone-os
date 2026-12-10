@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -13,7 +13,8 @@ import { Dropdown } from "@/components/forms/dropdown";
 import { createCertificate, discardCertificate } from "../actions";
 import {
   createDesign,
-  exportPng,
+  drawPages,
+  exportFile,
   toImageAsset,
   type Design,
   type DesignField,
@@ -24,8 +25,10 @@ import {
 import { pngToPdf, saveBlob } from "../download";
 import { certificateFileName, MAX_NAME } from "../fields";
 import { SECTIONS, type SectionKey } from "../sections";
-import { exportDimensions } from "../template-model";
+import { BlockEditor } from "./block-editor";
 import { ImagePicker, TextField } from "./inputs";
+import { saveLetterTemplate } from "./save-letter";
+import { Sheets } from "./sheets";
 
 export type Recipient = {
   /** For someone typed in by hand, a temporary key starting with "new:". */
@@ -69,6 +72,7 @@ export function CertificateGenerator({
   orgSlug,
   templates,
   template,
+  organizationId,
   organization,
   orgLogo,
   people,
@@ -80,6 +84,7 @@ export function CertificateGenerator({
   /** The organization's templates, to choose between. */
   templates: { id: string; name: string }[];
   template: TemplateData;
+  organizationId: string;
   organization: OrganizationData;
   orgLogo: string | null;
   people: Recipient[];
@@ -93,10 +98,14 @@ export function CertificateGenerator({
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [overflowing, setOverflowing] = useState(false);
-  const design = useMemo(() => createDesign(template, organization), [template, organization]);
+  // This letter's own copy: changing it leaves the template as it was.
+  const [letter, setLetter] = useState(template.letter);
+  const design = useMemo(() => createDesign({ ...template, letter }, organization), [template, letter, organization]);
   const [selected, setSelected] = useState(initialSelected);
   const [search, setSearch] = useState("");
-  const [shared, setShared] = useState<Values>(() => design.defaults);
+  const [edited, setShared] = useState<Values>({});
+  // Parts added to a letter bring new values, so defaults are applied as they are read.
+  const shared = useMemo<Values>(() => ({ ...design.defaults, ...edited }), [design, edited]);
   const [overrides, setOverrides] = useState<Record<string, Override>>({});
   const [savedLogo, setSavedLogo] = useState<ImageAsset | null>(null);
   const [picked, setPicked] = useState<Record<string, ImageAsset | null>>({});
@@ -104,7 +113,9 @@ export function CertificateGenerator({
   const [previewError, setPreviewError] = useState("");
   const [progress, setProgress] = useState<Record<string, Progress>>({});
   const [running, setRunning] = useState(false);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const [sheets, setSheets] = useState<HTMLCanvasElement[]>([]);
+  const [templateName, setTemplateName] = useState("");
+  const [savingTemplate, setSavingTemplate] = useState(false);
 
   const everyone = [...typedIn, ...people];
   const byId = new Map(everyone.map((p) => [p.userId, p]));
@@ -117,7 +128,6 @@ export function CertificateGenerator({
     () => (logoKey ? { ...picked, [logoKey]: picked[logoKey] ?? savedLogo } : picked),
     [picked, savedLogo, logoKey],
   );
-  const previewSize = exportDimensions(design.pageSize, PREVIEW_SCALE);
 
   useEffect(() => {
     if (!orgLogo || !logoKey) return;
@@ -135,25 +145,21 @@ export function CertificateGenerator({
   useEffect(() => {
     let current = true;
     const data = JSON.parse(previewKey) as ReturnType<typeof forPerson> & { memberNumber: number | null };
-    // Wait for typing to pause, then draw aside and copy: a slow drawing that
-    // has been overtaken never reaches the screen.
+    // Wait for typing to pause, then draw aside: a slow drawing that has been
+    // overtaken never reaches the screen.
     const timer = setTimeout(async () => {
-      const { width, height } = exportDimensions(design.pageSize, PREVIEW_SCALE);
-      const sheet = document.createElement("canvas");
-      sheet.width = width;
-      sheet.height = height;
       try {
         const input = { ...data, certificateId: PREVIEW_ID, images };
-        await design.draw(sheet, input);
+        const drawn = await drawPages(design, input, PREVIEW_SCALE);
         const overflow = await design.overflows(input);
         if (!current) return;
         setOverflowing(overflow);
-        canvas.current?.getContext("2d")?.drawImage(sheet, 0, 0);
+        setSheets(drawn);
         setPreviewError("");
       } catch (e) {
         if (current) setPreviewError(e instanceof Error ? e.message : "Couldn't draw the preview.");
       }
-    }, 150);
+    }, 250);
     return () => {
       current = false;
       clearTimeout(timer);
@@ -220,10 +226,7 @@ export function CertificateGenerator({
     const { values, recipientName } = forPerson(design, shared, overrides[person.userId], person);
     const input = { values, recipientName, memberNumber: person.memberNumber, images };
     // A template that can't be drawn is found before anything is recorded.
-    const trial = document.createElement("canvas");
-    trial.width = previewSize.width;
-    trial.height = previewSize.height;
-    await design.draw(trial, { ...input, certificateId: PREVIEW_ID });
+    await drawPages(design, { ...input, certificateId: PREVIEW_ID }, PREVIEW_SCALE);
 
     const created = await createCertificate(
       { orgSlug },
@@ -238,9 +241,8 @@ export function CertificateGenerator({
     if (!created.ok || !created.data) throw new Error(created.ok ? "No ID was returned." : created.error);
     const { id, code } = created.data;
     try {
-      const png = await exportPng(design, { ...input, certificateId: code });
       // Letters are kept and handed out as PDFs.
-      const file = letters ? await pngToPdf(png) : png;
+      const file = await exportFile(design, { ...input, certificateId: code }, letters ? "pdf" : "png");
       const response = await fetch(
         `/api/certificates/upload?org=${encodeURIComponent(orgSlug)}&id=${id}&section=${section}`,
         { method: "POST", headers: { "Content-Type": file.type }, body: file },
@@ -287,13 +289,37 @@ export function CertificateGenerator({
     setTypedIn([]);
   }
 
+  async function saveAsTemplate() {
+    if (!letter) return;
+    setSavingTemplate(true);
+    // What was typed for everyone becomes the new template's defaults.
+    const fields = { ...letter.fields };
+    for (const [key, value] of Object.entries(edited)) fields[key] = { ...fields[key], default: value.slice(0, 1500) };
+    const error = await saveLetterTemplate({
+      organizationId,
+      documentType: template.documentType,
+      name: templateName,
+      pageSize: template.pageSize,
+      letter: { ...letter, fields },
+    });
+    setSavingTemplate(false);
+    if (error) {
+      toast.error(error);
+      return;
+    }
+    toast.success("Saved as a template.");
+    setTemplateName("");
+    router.refresh();
+  }
+
+  let step = 1;
   const mainFields = design.fields.filter((f) => f.group === "main");
   const signatureFields = design.fields.filter((f) => f.group === "signature");
   const moreFields = design.fields.filter((f) => f.group === "more");
 
   return (
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <div className="space-y-6">
+      <div className="min-w-0 space-y-6">
         <Card>
           <CardHeader>
             <CardTitle className="font-serif text-xl font-normal">1. Recipients</CardTitle>
@@ -393,10 +419,44 @@ export function CertificateGenerator({
           </CardContent>
         </Card>
 
+        {letter ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="font-serif text-xl font-normal">{++step}. What the letter says</CardTitle>
+              <CardDescription>
+                Show, change, move or add parts. This changes these letters only, unless you save it as a template.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <BlockEditor letter={letter} disabled={running} onChange={setLetter} />
+              <form
+                className="flex flex-wrap gap-2 border-t pt-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void saveAsTemplate();
+                }}
+              >
+                <Input
+                  className="min-w-48 flex-1"
+                  value={templateName}
+                  maxLength={60}
+                  disabled={running || savingTemplate}
+                  onChange={(e) => setTemplateName(e.target.value)}
+                  placeholder="Name for a new template"
+                  aria-label="Name for a new template"
+                />
+                <Button type="submit" variant="outline" disabled={running || savingTemplate || templateName.trim().length < 2}>
+                  {savingTemplate ? "Saving…" : "Save as template"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        ) : null}
+
         {mainFields.length || moreFields.length ? (
           <Card>
             <CardHeader>
-              <CardTitle className="font-serif text-xl font-normal">2. Details for everyone</CardTitle>
+              <CardTitle className="font-serif text-xl font-normal">{++step}. Details for everyone</CardTitle>
               <CardDescription>You can change any of these for one person below.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -424,7 +484,7 @@ export function CertificateGenerator({
         {design.imageSlots.length || signatureFields.length ? (
           <Card>
             <CardHeader>
-              <CardTitle className="font-serif text-xl font-normal">3. Signatures and images</CardTitle>
+              <CardTitle className="font-serif text-xl font-normal">{++step}. Signatures and images</CardTitle>
               <CardDescription>
                 Pictures are drawn onto the {plural} and not stored separately.
                 {template.builtinKey === "trygone-editorial"
@@ -460,7 +520,7 @@ export function CertificateGenerator({
         {chosen.length ? (
           <Card>
             <CardHeader>
-              <CardTitle className="font-serif text-xl font-normal">4. Values per person</CardTitle>
+              <CardTitle className="font-serif text-xl font-normal">{++step}. Values per person</CardTitle>
               <CardDescription>Empty boxes use the details for everyone.</CardDescription>
             </CardHeader>
             <CardContent>
@@ -484,7 +544,7 @@ export function CertificateGenerator({
         ) : null}
       </div>
 
-      <div className="space-y-4 xl:sticky xl:top-4">
+      <div className="min-w-0 space-y-4 xl:sticky xl:top-4">
         <Card>
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
             <CardTitle className="font-serif text-xl font-normal">Preview</CardTitle>
@@ -499,14 +559,7 @@ export function CertificateGenerator({
             ) : null}
           </CardHeader>
           <CardContent className="space-y-3">
-            <canvas
-              ref={canvas}
-              width={previewSize.width}
-              height={previewSize.height}
-              role="img"
-              aria-label={`Preview of the ${noun} for ${preview.recipientName}`}
-              className="mx-auto h-auto max-h-[75svh] w-auto max-w-full rounded-md border bg-card"
-            />
+            <Sheets sheets={sheets} label={`Preview of the ${noun} for ${preview.recipientName}`} />
             {previewError ? <p className="text-sm text-destructive">{previewError}</p> : null}
             {overflowing ? (
               <p className="text-sm text-destructive" role="alert">

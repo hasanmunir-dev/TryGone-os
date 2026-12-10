@@ -10,8 +10,9 @@ import { createClient } from "@/lib/supabase/server";
 import { driveConfigured } from "./drive";
 import { FIELDS, MAX_NAME, type FieldKey } from "./fields";
 import { DOCUMENT_TYPES, documentTypeOr, SECTIONS, sectionOf, type SectionKey } from "./sections";
+import { readLetter } from "./letter-model";
+import { BUILTIN_LETTERS } from "./letter-starters";
 import { MAX_LENGTH, parseVariables, type TemplateVariable } from "./template-model";
-import { BUILTIN_LETTERS } from "./trygone-letters";
 
 // Issuing needs certificates.issue, or hr.manage for letters. The database
 // checks it again, fixes the ID and refuses later edits.
@@ -40,6 +41,11 @@ function templateValues(variables: TemplateVariable[]) {
     ),
   );
 }
+
+/** A letter's blocks can be changed while generating, and so can what they ask for. */
+const letterValues = z
+  .record(z.string().regex(/^[a-z][a-z0-9_]{0,39}$/), z.string().trim().max(MAX_LENGTH.long_text, "A value is too long."))
+  .refine((values) => Object.keys(values).length <= 120, "The letter asks for too many values.");
 
 const draft = z.object({
   userId: uuid.nullable(),
@@ -72,7 +78,7 @@ export async function createCertificate(
     // Limited to this organization: nobody else's design can be used.
     const { data: template, error: templateError } = await supabase
       .from("certificate_templates")
-      .select("id, name, kind, document_type, builtin_key, variables")
+      .select("id, name, kind, document_type, builtin_key, variables, html")
       .eq("id", data.templateId)
       .eq("organization_id", org.id)
       .is("archived_at", null)
@@ -89,10 +95,12 @@ export async function createCertificate(
       metadata = wording.parse(data.values);
       title = metadata.heading;
     } else {
-      const letter = BUILTIN_LETTERS[template.builtin_key ?? ""];
-      const variables = letter?.variables ?? parseVariables(template.variables);
-      const values = templateValues(variables).parse(data.values) as Record<string, string>;
-      title = letter ? DOCUMENT_TYPES[type] : template.name;
+      const builtin = Boolean(BUILTIN_LETTERS[template.builtin_key ?? ""]);
+      const letter = type !== "certificate" && (builtin || readLetter(template.html ?? ""));
+      const values = (
+        letter ? letterValues.parse(data.values) : templateValues(parseVariables(template.variables)).parse(data.values)
+      ) as Record<string, string>;
+      title = builtin ? DOCUMENT_TYPES[type] : template.name;
       // The names verification and the lists look for.
       const program = (type === "certificate" ? values.program_name : values.position) ?? "";
       metadata = { ...values, programName: program, date: values.date ?? "" };

@@ -119,19 +119,26 @@ Letters are saved with the Apps Script action `upload_private`. If your deployed
 - The file is a PDF, saved in Drive **without** a sharing link, in `Applications / Letters - <organization>`.
 - Members get an in-app notification, no email.
 - The website API confirms a letter (`type`, name, position, status) but never returns the file or its other values.
-- One page. The preview warns when text runs off it.
+- A letter built in the app runs on to as many pages as it needs. The header is on every page and the footer on the last one. An uploaded HTML letter is one page, and the preview warns when text runs off it.
 
-### Editing the text
+### Building a letter
 
-In TryGone's letters every sentence, heading and label is a variable. While generating, **Edit the letter's text** changes it for everyone, and **More values** under a person changes it for them alone. An emptied paragraph is left out. The template itself isn't changed.
+A built letter is a list of parts: title, section headings, text, tables, date and reference, signatures, line, space and new page. Under **Letters → Templates → Add template**, start from a ready letter (offer, detailed employment offer, experience or blank), change it and save it.
 
-Wording may use other values (`{{position}}`, `{{recipient_name}}`, …), one level deep. This works in uploaded templates too: write `{{introduction}}` in the HTML and put the sentences in its default value on upload. `data-emphasis` on an element sets those values in bold.
+While generating, **What the letter says** shows the same parts, so each can be left out, changed, moved or added for these letters only. **Save as template** keeps the result, with the values typed for everyone as its defaults.
+
+- Unticking a heading leaves out its whole section, up to the next heading, signatures or new page.
+- `{{any_name}}` in the text becomes a box to fill in. Use `**bold**`, and start lines with `- ` or `1. ` for lists. A value standing alone on its own line may hold a list or several paragraphs.
+- `{{recipient_first_name}}` is the first word of the name.
+- A part can be shown only when a certain value is filled in, and a table can hide rows left empty.
 
 ### Templates
 
-TryGone has two built-in designs (`src/features/certificates/trygone-letters.ts`). Other organizations upload their own HTML under **Letters → Templates**, following the rules above, with A4 portrait as the usual size. Start from `public/offer-letter-template-sample.html` or `public/experience-letter-template-sample.html`.
+TryGone has two built-in letters (`src/features/certificates/letter-starters.ts`). They can't be changed, but can be copied and saved under another name. Only TryGone's letters use its design; other organizations get a plain one with their logo. A built letter is kept in the template's `html` column as JSON inside a script tag (`letter-model.ts`).
 
-`{{document_id}}` is the same value as `{{certificate_id}}`. In any template, `data-if="name"` keeps an element only when that value is filled in, and `data-unless="name"` only when it is empty.
+Uploading your own HTML still works (**upload an HTML file** on the add page), with A4 portrait as the usual size. Start from `public/offer-letter-template-sample.html` or `public/experience-letter-template-sample.html`.
+
+`{{document_id}}` is the same value as `{{certificate_id}}`. In an uploaded template, `data-if="name"` keeps an element only when that value is filled in, `data-unless="name"` only when it is empty, and `data-emphasis` sets the values used inside it in bold.
 
 ## Member IDs
 

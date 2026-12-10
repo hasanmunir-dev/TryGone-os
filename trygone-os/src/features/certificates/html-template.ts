@@ -147,7 +147,7 @@ function covers(block: string, characters: number[]) {
 }
 
 /** The fonts as @font-face rules with the font files inside them. */
-async function embeddedFonts(sheets: string[], text: string) {
+export async function embeddedFonts(sheets: string[], text: string) {
   const characters = [...new Set(`${text}${text.toUpperCase()}`)].map((c) => c.codePointAt(0)!);
   try {
     const css = await Promise.all(sheets.map((url) => cached(url, (r) => r.text())));
@@ -315,7 +315,11 @@ export async function drawTemplate(
   content: TemplateContent,
   page: { width: number; height: number },
 ) {
-  const body = await fill(html, content, page.width, page.height);
+  await drawMarkup(canvas, await fill(html, content, page.width, page.height), page);
+}
+
+/** Draw one finished page of XHTML onto the whole canvas. */
+export async function drawMarkup(canvas: HTMLCanvasElement, body: string, page: { width: number; height: number }) {
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}" ` +
     `viewBox="0 0 ${page.width} ${page.height}"><foreignObject x="0" y="0" width="${page.width}" height="${page.height}">` +

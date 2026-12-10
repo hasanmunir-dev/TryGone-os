@@ -39,6 +39,7 @@ export async function GeneratePage({ orgSlug, section, query }: { orgSlug: strin
       orgSlug={org.slug}
       templates={templates.map((t) => ({ id: t.id, name: t.name }))}
       template={template}
+      organizationId={org.id}
       organization={{ name: org.name, website: profile.website, today: today(profile.timezone) }}
       orgLogo={org.logoPath ? orgLogoUrl(org.logoPath) : null}
       people={people}

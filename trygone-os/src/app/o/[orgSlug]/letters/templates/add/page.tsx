@@ -8,18 +8,19 @@ export const metadata: Metadata = { title: "Add letter template" };
 
 type Props = PageProps<"/o/[orgSlug]/letters/templates/add">;
 
-export default function AddTemplatePage({ params }: Props) {
+export default function AddTemplatePage({ params, searchParams }: Props) {
   return (
     <div className="mx-auto max-w-screen-2xl">
       <PageHeader title="Add a template" description="Saved once and used for every letter you generate from it." />
       <Suspense fallback={<Skeleton className="h-128 w-full" />}>
-        <Editor params={params} />
+        <Editor params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Editor({ params }: Pick<Props, "params">) {
+async function Editor({ params, searchParams }: Props) {
   const { orgSlug } = await params;
-  return <TemplateEditorPage orgSlug={orgSlug} section="letters" />;
+  const { upload } = await searchParams;
+  return <TemplateEditorPage orgSlug={orgSlug} section="letters" upload={Boolean(upload)} />;
 }

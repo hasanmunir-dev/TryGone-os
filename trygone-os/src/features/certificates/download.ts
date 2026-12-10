@@ -1,4 +1,5 @@
-// Browser-side downloads. The issued file is a PNG; the PDF is made from it.
+// Browser-side downloads. A certificate is issued as a PNG and its PDF made from
+// it; a letter is issued as a PDF.
 
 import { PAGE_SIZES } from "./template-model";
 
@@ -39,8 +40,11 @@ export async function pngToPdf(png: Blob): Promise<Blob> {
   if (!context) throw new Error("This browser can't create the PDF.");
   context.drawImage(image, 0, 0);
   image.close();
-  const jpeg = new Uint8Array(await (await toBlob(canvas, "image/jpeg", 0.95)).arrayBuffer());
+  return canvasesToPdf([canvas]);
+}
 
+/** A PDF with one page filled by each picture. */
+export async function canvasesToPdf(canvases: HTMLCanvasElement[], quality = 0.95): Promise<Blob> {
   const encoder = new TextEncoder();
   const parts: Uint8Array<ArrayBuffer>[] = [];
   const offsets: number[] = [];
@@ -61,21 +65,26 @@ export async function pngToPdf(png: Blob): Promise<Blob> {
     write("endobj\n");
   };
 
-  const page = pageFor(canvas.width, canvas.height);
-  const content = encoder.encode(`q ${page.width} 0 0 ${page.height} 0 0 cm /Im0 Do Q`);
+  // Objects 1 and 2 are the catalogue and page list; each page then takes three.
+  const first = (i: number) => 3 + i * 3;
   write("%PDF-1.4\n");
   object("<< /Type /Catalog /Pages 2 0 R >>");
-  object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-  object(
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${page.width} ${page.height}] ` +
-      "/Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>",
-  );
-  object(
-    `<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} ` +
-      `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>`,
-    jpeg,
-  );
-  object(`<< /Length ${content.length} >>`, content);
+  object(`<< /Type /Pages /Kids [${canvases.map((_, i) => `${first(i)} 0 R`).join(" ")}] /Count ${canvases.length} >>`);
+  for (const [i, canvas] of canvases.entries()) {
+    const jpeg = new Uint8Array(await (await toBlob(canvas, "image/jpeg", quality)).arrayBuffer());
+    const page = pageFor(canvas.width, canvas.height);
+    const content = encoder.encode(`q ${page.width} 0 0 ${page.height} 0 0 cm /Im0 Do Q`);
+    object(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${page.width} ${page.height}] ` +
+        `/Resources << /XObject << /Im0 ${first(i) + 1} 0 R >> >> /Contents ${first(i) + 2} 0 R >>`,
+    );
+    object(
+      `<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} ` +
+        `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>`,
+      jpeg,
+    );
+    object(`<< /Length ${content.length} >>`, content);
+  }
 
   const xref = length;
   write(`xref\n0 ${offsets.length + 1}\n0000000000 65535 f \n`);

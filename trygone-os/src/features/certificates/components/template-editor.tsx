@@ -158,7 +158,8 @@ export function TemplateEditor({
           certificateId: "TG-XXXX-XXXX-XXXX",
           memberNumber: 101,
         };
-        await design.draw(sheet, input);
+        const [paint] = await design.layout(input);
+        await paint(sheet);
         const overflow = await design.overflows(input);
         if (!current) return;
         setOverflowing(overflow);

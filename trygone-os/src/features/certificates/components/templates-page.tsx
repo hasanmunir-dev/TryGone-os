@@ -73,7 +73,7 @@ export async function TemplatesPage({ orgSlug, section, query }: { orgSlug: stri
                     <p className="text-xs text-muted-foreground">
                       {section === "letters" ? `${DOCUMENT_TYPES[t.documentType]} · ` : ""}
                       {PAGE_SIZES[t.pageSize].label}
-                      {t.kind === "html" ? ` · ${t.variables.length} variables` : ""}
+                      {t.variables.length ? ` · ${t.variables.length} variables` : ""}
                     </p>
                   </div>
                   {can(org, issue) ? (
